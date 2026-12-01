@@ -1,0 +1,35 @@
+Sources/RunCat/Support/Preferences.swift
+  s_d5651e635431ec::t_de26778958d1a1 81,83
+Sources/RunCat/UI/CatPreview.swift
+  s_d5651e635431ec::t_1fee375fe760b4 4-6,11-20,22-25,27,30-31,35-37,39-46
+Sources/RunCat/UI/RunnerAnimationView.swift
+  s_d5651e635431ec::t_016e748b4d7246 1-79,83-103,105-109,111
+  s_d5651e635431ec::t_6eb1794bd008de 110
+  s_d5651e635431ec::t_4923395caa1292 104
+  s_d5651e635431ec::t_be75ebbe82b2b3 80-82
+Sources/RunCat/Support/Diagnostics.swift
+  s_d5651e635431ec::t_dade0eeeda1fa5 26-29
+README.md
+  s_d5651e635431ec::t_52e1efededef8e 17-18,74,93
+Sources/RunCat/StatusItemController.swift
+  s_d5651e635431ec::t_34f6ee77861f1d 13,69-72,80,113,119,125,141,145-151,153-158,160-177,180-185,189,192,194,196-198,207-208
+  s_d5651e635431ec::t_d1ac4092f39adb 418-420
+Sources/RunCat/Cat/CatRenderer.swift
+  s_d5651e635431ec::t_c5f54ce06801f7 52-53,56-64,74-75,79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "136d8178538c81ee38f020b901203bfbb896f766",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "xixiha5230 <31526189+xixiha5230@users.noreply.github.com>"
+    }
+  }
+}
