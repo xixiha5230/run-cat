@@ -1,0 +1,22 @@
+Sources/RunCat/StatusItemController.swift
+  s_d5651e635431ec::t_0df1bca787d9d3 29,211-213
+  s_d5651e635431ec::t_5b220799160c5e 223-233
+Sources/RunCat/UI/PopoverView.swift
+  s_d5651e635431ec::t_17a522a3895013 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "97e5303ffa8021fb3748db114489a811590a96ed",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "qizhenchen <qizhenchen@trip.com>"
+    }
+  }
+}
