@@ -1,0 +1,21 @@
+Sources/RunCat/UI/CatPreview.swift
+  s_d5651e635431ec::t_abb4a51ed4784c 29-32,35
+Sources/RunCat/StatusItemController.swift
+  s_d5651e635431ec::t_46cce938bdf549 76,78,80,87,92-94,99,109-112,116-118,122-124,138-139,148-152,162-165,215-216,219,221
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "cc13dbccb62fb2f0a1f62d743817d2ea112bb2c7",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "qizhenchen <qizhenchen@trip.com>"
+    }
+  }
+}
