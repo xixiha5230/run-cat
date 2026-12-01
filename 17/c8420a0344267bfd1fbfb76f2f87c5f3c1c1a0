@@ -1,0 +1,19 @@
+Sources/RunCat/StatusItemController.swift
+  s_d5651e635431ec::t_6e380f85a05674 123,126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "17c8420a0344267bfd1fbfb76f2f87c5f3c1c1a0",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "kr-claude-opus-5.5"
+      },
+      "human_author": "qizhenchen <qizhenchen@trip.com>"
+    }
+  }
+}
