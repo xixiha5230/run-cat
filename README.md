@@ -1,0 +1,116 @@
+# RunCat（复刻实现）
+
+菜单栏里的一只跑步猫：**CPU 越忙，它跑得越快**。点击小猫弹出系统状态面板，
+包含 CPU、内存、储存、电池、网络，以及「跑者 / 商店 / 自制 / 活动监视器 / 设置 / 更多」
+六个入口。
+
+整个 App 用 **SwiftUI + AppKit** 从零实现，猫猫、图标全部由 Core Graphics
+代码绘制，不依赖任何图片素材。
+
+![弹出面板（深色）](docs/popover-dark.png)
+
+![弹出面板（浅色）](docs/popover-light.png)
+
+## 功能
+
+- **菜单栏跑步猫**：8 帧逐帧动画，帧率跟随 CPU 使用率（负载 0% 慢走、100% 狂奔），
+  也可切换为固定速度。
+- **系统状态面板**：CPU（系统/用户/空闲 + 迷你曲线）、内存（App/联动/压缩/压力）、
+  储存占用条、电池（电源、最大容量、循环、温度）、网络（网卡、本地 IP、上下行速率）。
+- **CPU 曲线有缓存**：保留最近约 2 分钟采样并写入 UserDefaults，
+  重开面板、重启 App 都会接着画，不会从空白开始。
+- **跑者设置**：四套猫猫风格（经典 / 胖橘 / 猎豹 / 奶猫）、跟随 CPU 或固定速度、
+  0.5x–3x 速度倍率，
+  窗口内实时预览并显示「当前节奏 × 帧/秒」，与菜单栏完全同步。
+- **猫猫商店**：在三种风格之间一键切换。
+- **自制跑者**：把 PNG/JPG 帧放进
+  `~/Library/Application Support/RunCat/Frames`，即可让菜单栏播放自己的动画。
+- **菜单栏选项**：显示 CPU 百分比、刷新间隔（0.5/1/2/5 秒）、登录时自动启动。
+- **右键菜单**：设置、打开自制帧目录、退出。
+
+## 构建与运行
+
+环境要求：macOS 13+、Xcode 或 Command Line Tools（Swift 5.9+）。本项目**不需要 Xcode 工程**。
+
+```bash
+./scripts/build_app.sh          # 编译 + 打包 + 生成图标 + ad-hoc 签名
+open build/RunCat.app           # 启动
+```
+
+产物在 `build/RunCat.app`。想让它出现在「启动台」或用于登录启动，可以拖到
+`/Applications`：
+
+```bash
+cp -R build/RunCat.app /Applications/
+open /Applications/RunCat.app
+```
+
+> 本机若只有 Command Line Tools，脚本会自动选择与编译器匹配的 SDK，并把
+> SwiftPM 缓存放到 `build/` 内，避免沙箱或权限问题。
+
+## 使用说明
+
+1. 菜单栏出现小猫后，**点击**打开状态面板，**右键**打开快捷菜单。
+2. 面板里的「跑者」可以调风格和速度；
+   拖动倍率时，窗口顶部的大猫会立刻按新节奏跑，下面还会显示
+   「当前节奏 X 帧/秒 · 跟随 CPU Y%」，方便确认设置生效。
+3. 若同时安装了官方 RunCat，菜单栏会同时出现两只猫。
+   本项目的猫点击后是上述面板；不想混淆可以先退出官方版本。
+
+## 自制帧格式
+
+- 支持 `png / jpg / jpeg / tiff / tif / heic`。
+- 按**文件名顺序**播放（`frame_01.png`、`frame_02.png`……）。
+- 建议 48×48 左右、透明背景、4–12 帧。
+- 在「自制」窗口点「打开文件夹」，首次会放入一组示例帧，直接替换即可。
+
+## 目录结构
+
+```
+Sources/RunCat/
+├── main.swift / AppDelegate.swift      # App 生命周期（LSUIElement，无 Dock 图标）
+├── StatusItemController.swift          # 菜单栏图标、动画节奏、NSPopover、右键菜单
+├── Cat/CatRenderer.swift               # 三套猫的逐帧绘制（Core Graphics）
+├── System/                             # CPU / 内存 / 储存 / 电池 / 网络采集
+├── Model/SystemSnapshot.swift          # 数据模型
+├── UI/                                 # 面板、设置、商店、自制、关于
+└── Support/                            # 偏好设置、窗口管理、离线渲染工具
+scripts/build_app.sh                    # 一键打包
+scripts/make_icns.py                    # 不依赖 iconutil 的 icns 生成
+Resources/Info.plist
+```
+
+## 实现要点
+
+| 模块 | 做法 |
+| --- | --- |
+| CPU | `host_processor_info(PROCESSOR_CPU_LOAD_INFO)` 两次采样求差，得到 user/system/idle |
+| 内存 | `host_statistics64` + `vm_statistics64`：App = internal − purgeable，联动 = wired，压缩 = compressor；压力 = (联动 + 压缩) / 物理内存 |
+| 储存 | `URLResourceValues.volumeAvailableCapacityForImportantUsage`（与 Finder 口径一致） |
+| 电池 | `IOPSGetPowerSourceDescription` + IORegistry `AppleSmartBattery`（循环/温度/健康度） |
+| 网络 | `NET_RT_IFLIST2` 读 64 位收发计数，`getifaddrs` 取本地 IP，SCDynamicStore 判断主网卡 |
+| 菜单栏 | `NSStatusItem` + 模板 `NSImage`（自动适配深浅色），变速 `Timer` 逐帧切换 |
+| 面板 | `NSPopover` + `NSHostingController`，SwiftUI 绘制卡片与迷你曲线 |
+| 猫 | 贝塞尔曲线 + 胶囊腿，8 帧循环，身体前倾/起伏/尾巴摆动 |
+
+## 开发自检
+
+```bash
+swift build                       # 编译
+.build/debug/RunCat --stats       # 打印一次真实系统采样
+.build/debug/RunCat --render-popover /tmp/p.png          # 离屏渲染面板（深色）
+.build/debug/RunCat --render-popover-light /tmp/p.png    # 浅色
+.build/debug/RunCat --render-cat /tmp/cat.png classic    # 猫猫帧总览（classic/chubby/cheetah/kitten）
+.build/debug/RunCat --render-icon /tmp/icon.png          # App 图标
+```
+
+隐藏诊断（开发用）：`RUNCAT_DIAGNOSTICS=/tmp/hb.log` 每秒写一行运行状态；
+`RUNCAT_SHOW_POPOVER=1` 启动后自动弹面板；`RUNCAT_OPEN_WINDOW=runner|store|settings|custom|about`
+启动后打开对应窗口。
+
+## 已知限制
+
+- 登录启动依赖 `SMAppService`，需要 App 位于 `/Applications` 且签名有效；
+  ad-hoc 签名在部分系统上可能被拒绝，设置里会给出错误提示。
+- 电池信息在无电池的 Mac mini / Mac Studio 上显示「未检测到」。
+- 网络速度显示为主网卡的实时速率，与服务商/应用层统计可能存在差异。
