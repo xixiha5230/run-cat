@@ -1,0 +1,78 @@
+Sources/RunCat/Pet/PetPreferences.swift
+  s_d5651e635431ec::t_467c97ba0dc5d9 1-111
+Sources/RunCat/Pet/PetHookQueue.swift
+  s_d5651e635431ec::t_91d071b8456a90 152
+  s_d5651e635431ec::t_a40c764fbe6293 126,129-139,142-144,147-151,153-178,180
+  s_d5651e635431ec::t_68e042a0414011 1-17,19-125,127-128,140-141,145-146,179,181-308
+  s_d5651e635431ec::t_95e32f75b5ade4 18
+Sources/RunCat/Pet/PetWindowView.swift
+  s_d5651e635431ec::t_6b3dbb5ecd0f20 1-14,16-19,22-82,86-110,112-129,131-166,169-191,193-221,226-242,244-246,248-253,261-269,272,274-289,292,294-297
+  s_d5651e635431ec::t_c03176f1688b51 111,130
+  s_d5651e635431ec::t_f9c95ad98a1382 167-168,192,243,247,270-271,273,290-291,293
+  s_d5651e635431ec::t_ca6e77619c1abb 222-225,254-260
+  s_d5651e635431ec::t_37365106f3b511 83-85
+  s_d5651e635431ec::t_6ecd75ddebe096 15,20-21
+Sources/RunCat/Pet/PetSpriteLayer.swift
+  s_d5651e635431ec::t_da09ac8dd60779 1-112,114-119,121-126,128,130-137
+  s_d5651e635431ec::t_337978a1adfd75 113,120,127,129
+Sources/RunCat/Pet/PetHookInstaller.swift
+  s_d5651e635431ec::t_b91e1d75830166 1-128
+Sources/RunCat/Support/Diagnostics.swift
+  s_d5651e635431ec::t_dcacfa67b997e3 26
+scripts/build_app.sh
+  s_d5651e635431ec::t_106a6ca6f3127f 35-37
+Sources/RunCat/UI/PetSettingsView.swift
+  s_d5651e635431ec::t_1c37b50cafb1d0 1-5,8-9,12-81,108-113,129-131
+  s_d5651e635431ec::t_41a8a145c9d438 10-11
+  s_d5651e635431ec::t_ac19ab71d3ea4b 6-7,82-107,114-128
+Sources/RunCat/StatusItemController.swift
+  s_d5651e635431ec::t_17dfc014119eef 14-15
+  s_d5651e635431ec::t_48ef059fc4e4cc 33-45
+  s_d5651e635431ec::t_3277be47570d42 499-500
+  s_d5651e635431ec::t_a35515630df8e1 16-17,31,329
+  s_d5651e635431ec::t_a01c7a49a94543 371-372,390-391,411-498,501-505
+  s_d5651e635431ec::t_591fe9a3b35556 541
+  s_9dfeac94eb78bb::t_1933727cb3a279 32,506-508
+Sources/RunCat/Pet/PetSessionStore.swift
+  s_d5651e635431ec::t_8102fcdea96afc 106-108
+  s_d5651e635431ec::t_901062fea0d46a 2-105,109-239
+  s_d5651e635431ec::t_0868989cb6e1c0 1
+Sources/RunCat/UI/SettingsView.swift
+  s_d5651e635431ec::t_dfdceaebbc762b 6,19-20
+Sources/RunCat/Pet/PetAssets.swift
+  s_d5651e635431ec::t_ad6bae7c791aad 1-54
+README.md
+  s_d5651e635431ec::t_d02427b2e0f634 7-8,21-22,93,111
+  s_d5651e635431ec::t_b6c13cdc0d4038 136
+  s_d5651e635431ec::t_7996e33534e8be 14-15,36-46
+Sources/RunCat/Pet/PetModels.swift
+  s_d5651e635431ec::t_a6eb58a8486a12 1-122
+Sources/RunCat/Pet/PetWindowController.swift
+  s_d5651e635431ec::t_372c56d246abd4 1-105,111-143,149-441
+  s_d5651e635431ec::t_3a19ab434baa22 106-110
+  s_d5651e635431ec::t_3b01be692d5206 144-148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "a2b0fcd9d080ccae3dd79a774495885710f55793",
+  "prompts": {},
+  "sessions": {
+    "s_9dfeac94eb78bb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a231ce-c332-7331-a0a0-8e6485fb905f",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "xixiha5230 <31526189+xixiha5230@users.noreply.github.com>"
+    },
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "xixiha5230 <31526189+xixiha5230@users.noreply.github.com>"
+    }
+  }
+}
