@@ -79,8 +79,8 @@ struct PopoverView: View {
                 metricLine("用户", PercentFormat.string(snapshot.cpu.user))
                 metricLine("空闲", PercentFormat.string(snapshot.cpu.idle))
                 Sparkline(values: snapshot.cpuHistory)
-                    .frame(width: 96, height: 21)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 21)
                     .padding(.top, 3)
             }
             Spacer(minLength: 0)
