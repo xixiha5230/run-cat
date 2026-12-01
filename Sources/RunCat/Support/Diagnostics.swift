@@ -23,7 +23,7 @@ enum Diagnostics {
            !windowPath.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
                 MainActor.assumeIsolated {
-                    let candidates = NSApp.windows.filter { $0.isVisible && $0.frame.width > 200 }
+                    let candidates = NSApp.windows.filter { $0.isVisible && $0.frame.width > 100 }
                     guard let window = candidates.max(by: {
                         $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height
                     }) else { return }

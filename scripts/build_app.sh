@@ -32,6 +32,9 @@ rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp ".build/$CONFIG/RunCat" "$APP_DIR/Contents/MacOS/RunCat"
 cp "Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
+if [ -d "Resources/Pet" ]; then
+    cp -R "Resources/Pet" "$APP_DIR/Contents/Resources/Pet"
+fi
 
 echo "==> 生成图标"
 mkdir -p build

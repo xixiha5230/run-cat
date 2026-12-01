@@ -11,6 +11,10 @@ final class StatusItemController: NSObject {
 
     private var frames: [NSImage] = []
     private var animationView: RunnerAnimationView?
+    private let petPreferences = PetPreferences()
+    private lazy var petController = PetWindowController(preferences: petPreferences) { [weak self] in
+        self?.openSettings()
+    }
     private var cancellables = Set<AnyCancellable>()
 
     init(monitor: SystemMonitor, preferences: Preferences) {
@@ -24,6 +28,21 @@ final class StatusItemController: NSObject {
         bind()
         monitor.start(interval: preferences.refreshInterval)
         configurePopover()
+        petController.start()
+
+        if let demo = ProcessInfo.processInfo.environment["RUNCAT_PET_DEMO"] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                MainActor.assumeIsolated {
+                    switch demo {
+                    case "busy": self?.petController.demo(.busy)
+                    case "attention": self?.petController.demo(.attention)
+                    case "done": self?.petController.demo(.done)
+                    case "sleep": self?.petController.demo(.sleep)
+                    default: break
+                    }
+                }
+            }
+        }
 
         if ProcessInfo.processInfo.environment["RUNCAT_SHOW_POPOVER"] == "1" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
@@ -307,7 +326,7 @@ final class StatusItemController: NSObject {
             title: "RunCat 设置",
             size: NSSize(width: 560, height: 470)
         ) {
-            SettingsView(preferences: preferences, monitor: monitor)
+            SettingsView(preferences: preferences, monitor: monitor, pet: petController)
         }
     }
 
@@ -349,6 +368,8 @@ final class StatusItemController: NSObject {
 
     private func showContextMenu() {
         let menu = NSMenu()
+        menu.addItem(petMenuItem())
+        menu.addItem(.separator())
         let settingsItem = NSMenuItem(title: "设置…", action: #selector(menuOpenSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
@@ -366,6 +387,8 @@ final class StatusItemController: NSObject {
         closePopover()
         let location = NSEvent.mouseLocation
         let menu = NSMenu()
+        menu.addItem(petMenuItem())
+        menu.addItem(.separator())
         let aboutItem = NSMenuItem(title: "关于 RunCat", action: #selector(menuOpenAbout), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
@@ -382,6 +405,104 @@ final class StatusItemController: NSObject {
 
         DispatchQueue.main.async {
             menu.popUp(positioning: nil, at: location, in: nil)
+        }
+    }
+
+    private func petMenuItem() -> NSMenuItem {
+        let preferences = petController.preferences
+        let root = NSMenuItem(title: "桌宠", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+
+        let toggle = NSMenuItem(
+            title: preferences.enabled ? "隐藏桌宠" : "显示桌宠",
+            action: #selector(menuTogglePet),
+            keyEquivalent: ""
+        )
+        toggle.target = self
+        submenu.addItem(toggle)
+
+        let place = NSMenuItem(title: "回到右下角", action: #selector(menuPlacePet), keyEquivalent: "")
+        place.target = self
+        submenu.addItem(place)
+
+        let scaleItem = NSMenuItem(title: "宠物缩放", action: nil, keyEquivalent: "")
+        let scaleMenu = NSMenu()
+        for value in [0.5, 0.75, 1.0, 1.25, 1.5, 2.0] {
+            let item = NSMenuItem(
+                title: "\(Int(value * 100))%",
+                action: #selector(menuSetPetScale(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = value
+            item.state = abs(preferences.scale - value) < 0.001 ? .on : .off
+            scaleMenu.addItem(item)
+        }
+        scaleItem.submenu = scaleMenu
+        submenu.addItem(scaleItem)
+
+        let mute = NSMenuItem(
+            title: "静音提醒",
+            action: #selector(menuTogglePetMute),
+            keyEquivalent: ""
+        )
+        mute.target = self
+        mute.state = preferences.muted ? .on : .off
+        submenu.addItem(mute)
+
+        let clear = NSMenuItem(title: "清除所有提醒", action: #selector(menuClearPet), keyEquivalent: "")
+        clear.target = self
+        submenu.addItem(clear)
+
+        let demo = NSMenuItem(title: "状态演示", action: nil, keyEquivalent: "")
+        let demoMenu = NSMenu()
+        for (title, kind) in [
+            ("干活中", "busy"),
+            ("等你确认", "attention"),
+            ("跑完了", "done"),
+            ("睡觉", "sleep")
+        ] {
+            let item = NSMenuItem(title: title, action: #selector(menuDemoPet(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = kind
+            demoMenu.addItem(item)
+        }
+        demo.submenu = demoMenu
+        submenu.addItem(demo)
+
+        root.submenu = submenu
+        return root
+    }
+
+    @objc private func menuTogglePet() {
+        petController.toggleEnabled()
+    }
+
+    @objc private func menuPlacePet() {
+        petController.placeNearPointer()
+    }
+
+    @objc private func menuSetPetScale(_ sender: NSMenuItem) {
+        guard let value = sender.representedObject as? Double else { return }
+        petController.preferences.scale = PetPreferences.clampScale(value)
+    }
+
+    @objc private func menuTogglePetMute() {
+        petController.preferences.muted.toggle()
+    }
+
+    @objc private func menuClearPet() {
+        petController.clearReminders()
+    }
+
+    @objc private func menuDemoPet(_ sender: NSMenuItem) {
+        guard let kind = sender.representedObject as? String else { return }
+        switch kind {
+        case "busy": petController.demo(.busy)
+        case "attention": petController.demo(.attention)
+        case "done": petController.demo(.done)
+        case "sleep": petController.demo(.sleep)
+        default: break
         }
     }
 
@@ -417,7 +538,7 @@ final class StatusItemController: NSObject {
         let windowFrame = popover.contentViewController?.view.window?.frame ?? .zero
         let animating = animationView.map { !$0.isHidden } ?? false
         let fps = 1.0 / max(frameInterval(), 0.001)
-        return "frames=\(frames.count) fps=\(String(format: "%.1f", fps)) speed=\(String(format: "%.2f", preferences.speedMultiplier)) interval=\(String(format: "%.3f", frameInterval())) mode=\(preferences.speedMode.rawValue) button=\(button != nil) image=\(button?.image != nil) title=\"\(button?.title ?? "")\" anim=\(animating) popover=\(popover.isShown) size=\(Int(popover.contentSize.width))x\(Int(popover.contentSize.height)) window=\(Int(windowFrame.width))x\(Int(windowFrame.height))"
+        return "frames=\(frames.count) fps=\(String(format: "%.1f", fps)) speed=\(String(format: "%.2f", preferences.speedMultiplier)) interval=\(String(format: "%.3f", frameInterval())) mode=\(preferences.speedMode.rawValue) button=\(button != nil) image=\(button?.image != nil) title=\"\(button?.title ?? "")\" anim=\(animating) popover=\(popover.isShown) size=\(Int(popover.contentSize.width))x\(Int(popover.contentSize.height)) window=\(Int(windowFrame.width))x\(Int(windowFrame.height)) pet=[\(petController.diagnosticSummary)]"
     }
 
     /// 开发期：把真实 NSPopover 的内部渲染结果保存为 PNG，用于校验边距与裁切。

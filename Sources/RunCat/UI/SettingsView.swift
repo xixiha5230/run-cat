@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var preferences: Preferences
     @ObservedObject var monitor: SystemMonitor
+    @ObservedObject var pet: PetWindowController
 
     @State private var launchAtLogin = false
     @State private var launchError: String?
@@ -14,6 +15,9 @@ struct SettingsView: View {
 
             RunnerSettingsView(preferences: preferences, monitor: monitor)
                 .tabItem { Label("跑者", systemImage: "pawprint") }
+
+            PetSettingsView(controller: pet)
+                .tabItem { Label("桌宠", systemImage: "cat") }
 
             AboutView()
                 .tabItem { Label("关于", systemImage: "info.circle") }

@@ -4,18 +4,22 @@
 包含 CPU、内存、储存、电池、网络，以及「跑者 / 商店 / 自制 / 活动监视器 / 设置 / 更多」
 六个入口。
 
-整个 App 用 **SwiftUI + AppKit** 从零实现，猫猫、图标全部由 Core Graphics
-代码绘制，不依赖任何图片素材。
+整个 App 用 **SwiftUI + AppKit** 从零实现；菜单栏猫由 Core Graphics 绘制，
+桌宠形象使用内置 PNG 素材。
 
 ![弹出面板（深色）](docs/popover-dark.png)
 
 ![弹出面板（浅色）](docs/popover-light.png)
+
+![桌面萌宠](docs/pet-attention.png)
 
 ## 功能
 
 - **菜单栏跑步猫**：8 帧逐帧动画，帧率跟随 CPU 使用率（负载 0% 慢走、100% 狂奔），
   也可切换为固定速度。动画由 Core Animation 在图层里播放，不需要逐帧替换菜单栏图片，
   菜单栏待机时 App 本身约 1% CPU。
+- **桌面萌宠**：可拖动的透明桌宠，显示「干活中 / 等你确认 / 跑完了 / 睡觉」，
+  带气泡、缩放、静音、空闲睡眠和多会话汇总；直接兼容 Cat Pet 已安装的 hook 队列。
 - **系统状态面板**：CPU（系统/用户/空闲 + 迷你曲线）、内存（App/联动/压缩/压力）、
   储存占用条、电池（电源、最大容量、循环、温度）、网络（网卡、本地 IP、上下行速率）。
 - **CPU 曲线有缓存**：保留最近约 2 分钟采样并写入 UserDefaults，
@@ -28,6 +32,18 @@
   `~/Library/Application Support/RunCat/Frames`，即可让菜单栏播放自己的动画。
 - **菜单栏选项**：显示 CPU 百分比、刷新间隔（0.5/1/2/5 秒）、登录时自动启动。
 - **右键菜单**：设置、打开自制帧目录、退出。
+
+## 桌面萌宠
+
+- 透明桌宠窗口，支持 **干活中 / 等你确认 / 跑完了 / 睡觉** 四种状态，
+  气泡会汇总多个 Agent 会话。
+- 直接兼容 Cat Pet 已安装的 hook 队列（Codex / Claude / Cursor 等），
+  不需要重新安装 hooks；如果 Cat Pet 还在运行，会暂停接收以避免抢事件，
+  退出 Cat Pet 后自动接管。
+- 支持拖动、点击确认并跳回对应 Codex 会话、右键菜单、缩放、静音、
+  空闲睡眠和回到右下角。
+- 继承 Cat Pet 的自定义形象（`~/Library/Application Support/cat-pet-codex/pet*.png`），
+  也内置了默认猫猫形象。
 
 ## 构建与运行
 
@@ -74,6 +90,7 @@ Sources/RunCat/
 ├── Cat/CatRenderer.swift               # 四套猫的逐帧绘制（Core Graphics）
 ├── System/                             # CPU / 内存 / 储存 / 电池 / 网络采集
 ├── Model/SystemSnapshot.swift          # 数据模型
+├── Pet/                                # 桌面萌宠、hook 队列、会话状态、CALayer 动画
 ├── UI/                                 # 面板、设置、商店、自制、关于
 └── Support/                            # 偏好设置、窗口管理、离线渲染工具
 scripts/build_app.sh                    # 一键打包
@@ -91,6 +108,7 @@ Resources/Info.plist
 | 电池 | `IOPSGetPowerSourceDescription` + IORegistry `AppleSmartBattery`（循环/温度/健康度） |
 | 网络 | `NET_RT_IFLIST2` 读 64 位收发计数，`getifaddrs` 取本地 IP，SCDynamicStore 判断主网卡 |
 | 菜单栏 | `NSStatusItem` + `CALayer` 的 `CAKeyframeAnimation` 逐帧播放，变速不重启动画，避免逐帧替换 `button.image` 触发 WindowServer 重绘 |
+| 桌宠 | 透明 `NSPanel` + SwiftUI 气泡 + `CALayer` 播放猫的呼吸/歪头/抖动/跳跃，避免持续 SwiftUI 动画占用主线程 |
 | 面板 | `NSPopover` + `NSHostingController`，SwiftUI 绘制卡片与迷你曲线 |
 | 猫 | 贝塞尔曲线 + 胶囊腿，8 帧循环，身体前倾/起伏/尾巴摆动 |
 
@@ -115,3 +133,4 @@ swift build                       # 编译
   ad-hoc 签名在部分系统上可能被拒绝，设置里会给出错误提示。
 - 电池信息在无电池的 Mac mini / Mac Studio 上显示「未检测到」。
 - 网络速度显示为主网卡的实时速率，与服务商/应用层统计可能存在差异。
+- 桌宠目前直接复用 Cat Pet 的 hook 队列；Cursor 数据库补全、自动已读和自动抠图换形象尚未搬入。
