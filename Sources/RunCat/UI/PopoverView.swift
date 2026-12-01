@@ -22,12 +22,12 @@ struct PopoverView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        // 不锁死宽度：左侧统计卡片按文案自适应，控制器读取 fittingSize 同步 NSPopover 尺寸。
         HStack(alignment: .top, spacing: 8) {
             statsCard
             actionColumn
         }
         .padding(8)
-        .frame(width: 302)
         .background(PopoverBackground())
     }
 
@@ -47,7 +47,6 @@ struct PopoverView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 3)
-        .frame(width: 204)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Palette.card(colorScheme))
@@ -83,7 +82,6 @@ struct PopoverView: View {
                     .frame(height: 21)
                     .padding(.top, 3)
             }
-            Spacer(minLength: 0)
         }
         .padding(.vertical, 6)
     }

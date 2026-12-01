@@ -22,11 +22,11 @@ final class StatusItemController: NSObject {
         super.init()
 
         configureStatusItem()
-        configurePopover()
         rebuildFrames()
         bind()
         scheduleNextFrame()
         monitor.start(interval: preferences.refreshInterval)
+        configurePopover()
 
         if ProcessInfo.processInfo.environment["RUNCAT_SHOW_POPOVER"] == "1" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
@@ -205,11 +205,12 @@ final class StatusItemController: NSObject {
         popover.animates = true
 
         let host = NSHostingController(rootView: makePopoverView())
-        host.view.frame = NSRect(x: 0, y: 0, width: 302, height: 448)
         host.view.layoutSubtreeIfNeeded()
         popover.contentViewController = host
         let fitting = host.view.fittingSize
-        popover.contentSize = NSSize(width: 302, height: fitting.height > 100 ? fitting.height : 448)
+        let width = fitting.width > 200 ? fitting.width : 302
+        let height = fitting.height > 100 ? fitting.height : 448
+        popover.contentSize = NSSize(width: width, height: height)
     }
 
     private func makePopoverView(snapshot: SystemSnapshot? = nil) -> PopoverView {
@@ -219,6 +220,17 @@ final class StatusItemController: NSObject {
     private func refreshPopover(snapshot: SystemSnapshot? = nil) {
         guard let host = popover.contentViewController as? NSHostingController<PopoverView> else { return }
         host.rootView = makePopoverView(snapshot: snapshot)
+        updatePopoverWidth(using: host)
+    }
+
+    /// 弹窗宽度跟随左侧统计内容自动收放，避免固定宽度留下大片空白。
+    /// 只在变化超过 2pt 时调整，防止百分比个位数变化导致弹窗抖动。
+    private func updatePopoverWidth(using host: NSHostingController<PopoverView>) {
+        let fitting = host.view.fittingSize.width
+        guard fitting > 200 else { return }
+        let width = fitting.rounded(.up)
+        guard abs(width - popover.contentSize.width) > 2 else { return }
+        popover.contentSize = NSSize(width: width, height: popover.contentSize.height)
     }
 
     private func makeActions() -> PopoverActions {
