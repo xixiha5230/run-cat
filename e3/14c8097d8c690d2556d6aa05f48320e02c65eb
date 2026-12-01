@@ -1,0 +1,62 @@
+Package.swift
+  s_d5651e635431ec::t_053cb254da8906 16-17
+Sources/RunCat/Pet/PetWindowController.swift
+  s_d5651e635431ec::t_e85a6cf7a72664 119-126
+  s_d5651e635431ec::t_ec278bb818f146 258-260,263-265,267-305
+  s_d5651e635431ec::t_89ff37015fa424 160-168
+  s_d5651e635431ec::t_616d879579c35b 29,39,42,44-48,51
+  s_d5651e635431ec::t_bccf0b45fc1f1d 195,198,205,207-214
+  s_d5651e635431ec::t_bbdeea7e0157d7 324-332
+  s_d5651e635431ec::t_352f322f8f792a 446,450,453-454
+  s_d5651e635431ec::t_d1fc53fc754942 435-445,447-449,451-452,455-466
+  s_d5651e635431ec::t_6c917351d230e4 261-262,319
+Sources/RunCat/StatusItemController.swift
+  s_d5651e635431ec::t_41ac7a9c860f4c 15-19
+  s_d5651e635431ec::t_2bdeedd28dac65 606-609
+  s_d5651e635431ec::t_a9e9498c279813 413-434
+Sources/RunCat/UI/PetSettingsView.swift
+  s_d5651e635431ec::t_295b469d9f938d 20-34
+Sources/RunCat/Pet/PetAssets.swift
+  s_d5651e635431ec::t_10c42ee181a601 8-34
+Sources/RunCat/Support/Diagnostics.swift
+  s_d5651e635431ec::t_6a97ff06dd1b45 35-43
+README.md
+  s_d5651e635431ec::t_a2cbb22641bbe0 40-42,114,140
+scripts/build_app.sh
+  s_d5651e635431ec::t_93d5d045414e09 38-40
+Resources/PetWeb/LICENSE
+  s_d5651e635431ec::t_0f0d8ba9d4ee83 1-21
+Sources/RunCat/Pet/PetWebRenderer.swift
+  s_d5651e635431ec::t_acff3f4835fa16 86-90
+  s_d5651e635431ec::t_301ff161436669 40,72,78,218-219,221,226-231,233
+  s_d5651e635431ec::t_312db72cd1feca 1-19,21-24,26-27,29-39,41-65,76,79-83,92-93,107-117,119-149,152-188,195-217,222-225,234-282
+  s_d5651e635431ec::t_b0277cee2eec54 85
+  s_d5651e635431ec::t_186a2cde77c27d 150-151
+  s_d5651e635431ec::t_3779e0c0f81ad0 220,232
+  s_d5651e635431ec::t_693f7baae7393b 84,91
+  s_d5651e635431ec::t_6912dcc3d2d832 20,25,28,66-71,73-75,77,118
+  s_d5651e635431ec::t_b6eb03fa8ade25 94-106
+  s_d5651e635431ec::t_3d16e7c313eb35 189-194
+Resources/PetWeb/app.css
+  s_d5651e635431ec::t_0f0d8ba9d4ee83 1-619
+Resources/PetWeb/app.js
+  s_d5651e635431ec::t_0f0d8ba9d4ee83 1-11898
+Sources/RunCat/Pet/PetPreferences.swift
+  s_d5651e635431ec::t_f1382d93db3f14 6-18,26,47-50,65-67,80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "e314c8097d8c690d2556d6aa05f48320e02c65eb",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "xixiha5230 <31526189+xixiha5230@users.noreply.github.com>"
+    }
+  }
+}
