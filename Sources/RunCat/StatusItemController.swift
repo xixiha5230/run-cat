@@ -73,28 +73,30 @@ final class StatusItemController: NSObject {
 
     private func bind() {
         monitor.$snapshot
-            .sink { [weak self] _ in
+            .sink { [weak self] snapshot in
                 guard let self else { return }
-                self.updateTitle()
+                self.updateTitle(snapshot: snapshot)
                 if self.popover.isShown {
-                    self.refreshPopover()
+                    self.refreshPopover(snapshot: snapshot)
                 }
             }
             .store(in: &cancellables)
 
         preferences.$style
             .dropFirst()
-            .sink { [weak self] _ in self?.rebuildFrames() }
+            .sink { [weak self] style in self?.rebuildFrames(style: style) }
             .store(in: &cancellables)
 
         preferences.$useCustomFrames
             .dropFirst()
-            .sink { [weak self] _ in self?.rebuildFrames() }
+            .sink { [weak self] enabled in
+                self?.rebuildFrames(useCustomFrames: enabled)
+            }
             .store(in: &cancellables)
 
         preferences.$showCPUInMenuBar
             .dropFirst()
-            .sink { [weak self] _ in self?.updateTitle() }
+            .sink { [weak self] show in self?.updateTitle(show: show) }
             .store(in: &cancellables)
 
         preferences.$refreshInterval
@@ -104,15 +106,22 @@ final class StatusItemController: NSObject {
 
         preferences.$speedMultiplier
             .dropFirst()
-            .sink { [weak self] _ in self?.rescheduleAnimation() }
+            .sink { [weak self] _ in
+                // @Published 在 willSet 阶段发值，延后一拍再读，确保拿到新倍率。
+                DispatchQueue.main.async { self?.rescheduleAnimation() }
+            }
             .store(in: &cancellables)
         preferences.$speedMode
             .dropFirst()
-            .sink { [weak self] _ in self?.rescheduleAnimation() }
+            .sink { [weak self] _ in
+                DispatchQueue.main.async { self?.rescheduleAnimation() }
+            }
             .store(in: &cancellables)
         preferences.$fixedLoad
             .dropFirst()
-            .sink { [weak self] _ in self?.rescheduleAnimation() }
+            .sink { [weak self] _ in
+                DispatchQueue.main.async { self?.rescheduleAnimation() }
+            }
             .store(in: &cancellables)
 
         NotificationCenter.default.publisher(for: .customFramesDidChange)
@@ -126,8 +135,8 @@ final class StatusItemController: NSObject {
         min(18, NSStatusBar.system.thickness - 4)
     }
 
-    private func rebuildFrames() {
-        if preferences.useCustomFrames {
+    private func rebuildFrames(style: CatStyle? = nil, useCustomFrames: Bool? = nil) {
+        if useCustomFrames ?? preferences.useCustomFrames {
             let custom = CustomFrameStore.loadImages(height: Self.iconHeight)
             if !custom.isEmpty {
                 frames = custom
@@ -136,7 +145,11 @@ final class StatusItemController: NSObject {
                 return
             }
         }
-        frames = CatRenderer.images(style: preferences.style, height: Self.iconHeight, frames: 8)
+        frames = CatRenderer.images(
+            style: style ?? preferences.style,
+            height: Self.iconHeight,
+            frames: 8
+        )
         frameIndex %= max(frames.count, 1)
         updateImage()
     }
@@ -146,9 +159,10 @@ final class StatusItemController: NSObject {
         statusItem.button?.image = frames[frameIndex]
     }
 
-    private func updateTitle() {
-        if preferences.showCPUInMenuBar {
-            statusItem.button?.title = String(format: " %.0f%%", monitor.snapshot.cpu.total)
+    private func updateTitle(show: Bool? = nil, snapshot: SystemSnapshot? = nil) {
+        if show ?? preferences.showCPUInMenuBar {
+            let cpu = (snapshot ?? monitor.snapshot).cpu.total
+            statusItem.button?.title = String(format: " %.0f%%", cpu)
         } else {
             statusItem.button?.title = ""
         }
@@ -198,13 +212,13 @@ final class StatusItemController: NSObject {
         popover.contentSize = NSSize(width: 302, height: fitting.height > 100 ? fitting.height : 448)
     }
 
-    private func makePopoverView() -> PopoverView {
-        PopoverView(snapshot: monitor.snapshot, actions: makeActions())
+    private func makePopoverView(snapshot: SystemSnapshot? = nil) -> PopoverView {
+        PopoverView(snapshot: snapshot ?? monitor.snapshot, actions: makeActions())
     }
 
-    private func refreshPopover() {
+    private func refreshPopover(snapshot: SystemSnapshot? = nil) {
         guard let host = popover.contentViewController as? NSHostingController<PopoverView> else { return }
-        host.rootView = makePopoverView()
+        host.rootView = makePopoverView(snapshot: snapshot)
     }
 
     private func makeActions() -> PopoverActions {

@@ -26,11 +26,13 @@ struct CatPreview: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
-        .onAppear(perform: reload)
-        .onChange(of: style) { _ in reload() }
+        .onAppear { reload(for: style) }
+        // 用 onChange 回调里的新值刷新，避免闭包捕获到上一帧 View 的旧 style，
+        // 造成「点了新跑者却显示上一个跑者」。
+        .onChange(of: style) { newStyle in reload(for: newStyle) }
     }
 
-    private func reload() {
+    private func reload(for style: CatStyle) {
         frames = CatRenderer.images(
             style: style,
             height: height,
