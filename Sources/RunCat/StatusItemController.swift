@@ -120,10 +120,10 @@ final class StatusItemController: NSObject {
             .store(in: &cancellables)
     }
 
-    /// 菜单栏 22pt 高，猫猫可见高度取 16pt（上下各留 3pt，与系统图标视觉高度一致）。
+    /// 菜单栏 22pt 高，猫猫可见高度取 18pt（上下各留 2pt）。
     /// 图像按设计比例等比生成，所有风格、所有帧尺寸完全相同，不会变形或抖动。
     static var iconHeight: CGFloat {
-        min(16, NSStatusBar.system.thickness - 6)
+        min(18, NSStatusBar.system.thickness - 4)
     }
 
     private func rebuildFrames() {
