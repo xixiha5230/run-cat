@@ -1,0 +1,39 @@
+README.md
+  s_d5651e635431ec::t_fa4d735f3c5f65 1-116
+Sources/RunCat/Cat/CatRenderer.swift
+  s_d5651e635431ec::t_8dfef47f276a9c 1-389
+Sources/RunCat/StatusItemController.swift
+  s_d5651e635431ec::t_6d46481351542b 1-423
+Sources/RunCat/Support/Preferences.swift
+  s_d5651e635431ec::t_b6d10f3b91627b 1-110
+Sources/RunCat/Support/PreviewRenderer.swift
+  s_d5651e635431ec::t_70a716d75bd337 1-245
+Sources/RunCat/UI/SettingsView.swift
+  s_674813c8b68570::t_e4419995b6dc5a 1-179
+Sources/RunCat/UI/StoreView.swift
+  s_d5651e635431ec::t_6521fd006e0e01 1-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "9501b500a8bcd6954e1245f8058fa8190da1b3f2",
+  "prompts": {},
+  "sessions": {
+    "s_674813c8b68570": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22aa2-40c2-7320-8035-768b6ec451a1",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "qizhenchen <qizhenchen@trip.com>"
+    },
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "kr-claude-opus-5.5"
+      },
+      "human_author": "qizhenchen <qizhenchen@trip.com>"
+    }
+  }
+}
