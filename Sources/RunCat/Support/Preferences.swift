@@ -78,9 +78,9 @@ final class Preferences: ObservableObject {
     static func frameInterval(load: Double, multiplier: Double) -> TimeInterval {
         let ratio = min(max(load, 0), 100) / 100
         // 0% → 0.28s（约 3.6 帧/秒，慢走）；100% → 0.018s（约 55 帧/秒，冲刺）。
-        // 下限放到 0.011s，保证倍率在最高速时仍然有效。
+        // 最高限制为 30 帧/秒：菜单栏再快只会增加 WindowServer 的合成负担。
         let base = 0.28 - 0.262 * ratio
-        return max(0.011, base / max(multiplier, 0.1))
+        return max(1.0 / 30.0, base / max(multiplier, 0.1))
     }
 
     func effectiveLoad(cpu: Double) -> Double {

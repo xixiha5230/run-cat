@@ -49,10 +49,19 @@ enum CatRenderer {
         height: CGFloat,
         frames: Int = 8,
         color: NSColor = .black,
-        template: Bool = true
+        template: Bool = true,
+        pixelScale: CGFloat = 3
     ) -> [NSImage] {
         (0..<max(frames, 1)).map { frame in
-            image(style: style, frame: frame, frameCount: frames, height: height, color: color, template: template)
+            image(
+                style: style,
+                frame: frame,
+                frameCount: frames,
+                height: height,
+                color: color,
+                template: template,
+                pixelScale: pixelScale
+            )
         }
     }
 
@@ -62,11 +71,12 @@ enum CatRenderer {
         frameCount: Int,
         height: CGFloat,
         color: NSColor = .black,
-        template: Bool = true
+        template: Bool = true,
+        pixelScale: CGFloat = 3
     ) -> NSImage {
         let scale = height / contentRect.height
         let size = NSSize(width: (contentRect.width * scale).rounded(.up), height: height)
-        let renderScale: CGFloat = 3
+        let renderScale = max(pixelScale, 1)
 
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil,

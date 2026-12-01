@@ -14,7 +14,8 @@
 ## 功能
 
 - **菜单栏跑步猫**：8 帧逐帧动画，帧率跟随 CPU 使用率（负载 0% 慢走、100% 狂奔），
-  也可切换为固定速度。
+  也可切换为固定速度。动画由 Core Animation 在图层里播放，不需要逐帧替换菜单栏图片，
+  菜单栏待机时 App 本身约 1% CPU。
 - **系统状态面板**：CPU（系统/用户/空闲 + 迷你曲线）、内存（App/联动/压缩/压力）、
   储存占用条、电池（电源、最大容量、循环、温度）、网络（网卡、本地 IP、上下行速率）。
 - **CPU 曲线有缓存**：保留最近约 2 分钟采样并写入 UserDefaults，
@@ -70,7 +71,7 @@ open /Applications/RunCat.app
 Sources/RunCat/
 ├── main.swift / AppDelegate.swift      # App 生命周期（LSUIElement，无 Dock 图标）
 ├── StatusItemController.swift          # 菜单栏图标、动画节奏、NSPopover、右键菜单
-├── Cat/CatRenderer.swift               # 三套猫的逐帧绘制（Core Graphics）
+├── Cat/CatRenderer.swift               # 四套猫的逐帧绘制（Core Graphics）
 ├── System/                             # CPU / 内存 / 储存 / 电池 / 网络采集
 ├── Model/SystemSnapshot.swift          # 数据模型
 ├── UI/                                 # 面板、设置、商店、自制、关于
@@ -89,7 +90,7 @@ Resources/Info.plist
 | 储存 | `URLResourceValues.volumeAvailableCapacityForImportantUsage`（与 Finder 口径一致） |
 | 电池 | `IOPSGetPowerSourceDescription` + IORegistry `AppleSmartBattery`（循环/温度/健康度） |
 | 网络 | `NET_RT_IFLIST2` 读 64 位收发计数，`getifaddrs` 取本地 IP，SCDynamicStore 判断主网卡 |
-| 菜单栏 | `NSStatusItem` + 模板 `NSImage`（自动适配深浅色），变速 `Timer` 逐帧切换 |
+| 菜单栏 | `NSStatusItem` + `CALayer` 的 `CAKeyframeAnimation` 逐帧播放，变速不重启动画，避免逐帧替换 `button.image` 触发 WindowServer 重绘 |
 | 面板 | `NSPopover` + `NSHostingController`，SwiftUI 绘制卡片与迷你曲线 |
 | 猫 | 贝塞尔曲线 + 胶囊腿，8 帧循环，身体前倾/起伏/尾巴摆动 |
 

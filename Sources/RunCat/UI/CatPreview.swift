@@ -1,44 +1,48 @@
 import AppKit
 import SwiftUI
 
-struct CatPreview: View {
+/// 跑者窗口里的大预览也交给 Core Animation 播放。
+/// 这样 SwiftUI 不需要按帧刷新，窗口关闭后隐藏的预览也不会留下计时器空转。
+struct CatPreview: NSViewRepresentable {
     let style: CatStyle
     var interval: TimeInterval = 1.0 / 12.0
     var height: CGFloat = 150
 
-    @State private var frames: [NSImage] = []
-
-    var body: some View {
-        // 用 display link 驱动、按当前间隔取模，任何倍率/模式变化都会立即反映到预览。
-        TimelineView(.animation) { timeline in
-            Group {
-                if frames.isEmpty {
-                    Color.clear
-                } else {
-                    let step = max(interval, 0.011)
-                    let index = Int(timeline.date.timeIntervalSinceReferenceDate / step) % frames.count
-                    Image(nsImage: frames[index])
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: height)
-        .onAppear { reload(for: style) }
-        // 用 onChange 回调里的新值刷新，避免闭包捕获到上一帧 View 的旧 style，
-        // 造成「点了新跑者却显示上一个跑者」。
-        .onChange(of: style) { newStyle in reload(for: newStyle) }
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
     }
 
-    private func reload(for style: CatStyle) {
-        frames = CatRenderer.images(
+    func makeNSView(context: Context) -> RunnerAnimationView {
+        let view = RunnerAnimationView(frame: .zero)
+        reload(view, coordinator: context.coordinator)
+        view.setInterval(interval)
+        return view
+    }
+
+    func updateNSView(_ view: RunnerAnimationView, context: Context) {
+        let coordinator = context.coordinator
+        if coordinator.style != style || coordinator.height != height {
+            reload(view, coordinator: coordinator)
+        }
+        view.setInterval(interval)
+    }
+
+    private func reload(_ view: RunnerAnimationView, coordinator: Coordinator) {
+        let frames = CatRenderer.images(
             style: style,
             height: height,
             frames: 8,
-            color: .labelColor,
-            template: false
+            color: .black,
+            template: true,
+            pixelScale: 2
         )
+        view.setFrames(frames)
+        coordinator.style = style
+        coordinator.height = height
+    }
+
+    final class Coordinator {
+        var style: CatStyle?
+        var height: CGFloat?
     }
 }

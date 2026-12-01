@@ -10,9 +10,7 @@ final class StatusItemController: NSObject {
     private let popover = NSPopover()
 
     private var frames: [NSImage] = []
-    private var frameIndex = 0
-    private(set) var totalFrameTicks = 0
-    private var animationTimer: Timer?
+    private var animationView: RunnerAnimationView?
     private var cancellables = Set<AnyCancellable>()
 
     init(monitor: SystemMonitor, preferences: Preferences) {
@@ -24,7 +22,6 @@ final class StatusItemController: NSObject {
         configureStatusItem()
         rebuildFrames()
         bind()
-        scheduleNextFrame()
         monitor.start(interval: preferences.refreshInterval)
         configurePopover()
 
@@ -69,6 +66,10 @@ final class StatusItemController: NSObject {
         button.imagePosition = .imageLeading
         button.imageScaling = .scaleProportionallyDown
         button.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+
+        let animationView = RunnerAnimationView(frame: .zero)
+        button.addSubview(animationView)
+        self.animationView = animationView
     }
 
     private func bind() {
@@ -76,6 +77,7 @@ final class StatusItemController: NSObject {
             .sink { [weak self] snapshot in
                 guard let self else { return }
                 self.updateTitle(snapshot: snapshot)
+                self.updateAnimationInterval()
                 if self.popover.isShown {
                     self.refreshPopover(snapshot: snapshot)
                 }
@@ -108,19 +110,19 @@ final class StatusItemController: NSObject {
             .dropFirst()
             .sink { [weak self] _ in
                 // @Published 在 willSet 阶段发值，延后一拍再读，确保拿到新倍率。
-                DispatchQueue.main.async { self?.rescheduleAnimation() }
+                DispatchQueue.main.async { self?.updateAnimationInterval() }
             }
             .store(in: &cancellables)
         preferences.$speedMode
             .dropFirst()
             .sink { [weak self] _ in
-                DispatchQueue.main.async { self?.rescheduleAnimation() }
+                DispatchQueue.main.async { self?.updateAnimationInterval() }
             }
             .store(in: &cancellables)
         preferences.$fixedLoad
             .dropFirst()
             .sink { [weak self] _ in
-                DispatchQueue.main.async { self?.rescheduleAnimation() }
+                DispatchQueue.main.async { self?.updateAnimationInterval() }
             }
             .store(in: &cancellables)
 
@@ -136,66 +138,74 @@ final class StatusItemController: NSObject {
     }
 
     private func rebuildFrames(style: CatStyle? = nil, useCustomFrames: Bool? = nil) {
+        let newFrames: [NSImage]
         if useCustomFrames ?? preferences.useCustomFrames {
             let custom = CustomFrameStore.loadImages(height: Self.iconHeight)
             if !custom.isEmpty {
-                frames = custom
-                frameIndex %= frames.count
-                updateImage()
-                return
+                newFrames = custom
+            } else {
+                newFrames = CatRenderer.images(
+                    style: style ?? preferences.style,
+                    height: Self.iconHeight,
+                    frames: 8
+                )
             }
+        } else {
+            newFrames = CatRenderer.images(
+                style: style ?? preferences.style,
+                height: Self.iconHeight,
+                frames: 8
+            )
         }
-        frames = CatRenderer.images(
-            style: style ?? preferences.style,
-            height: Self.iconHeight,
-            frames: 8
-        )
-        frameIndex %= max(frames.count, 1)
-        updateImage()
+
+        frames = newFrames
+        guard !newFrames.isEmpty, let button = statusItem.button else { return }
+
+        let size = newFrames.reduce(CGSize.zero) { partial, image in
+            CGSize(
+                width: max(partial.width, image.size.width),
+                height: max(partial.height, image.size.height)
+            )
+        }
+        let placeholder = NSImage(size: size)
+        placeholder.isTemplate = true
+        button.image = placeholder
+
+        animationView?.setFrames(newFrames)
+        animationView?.setInterval(frameInterval())
+        updateAnimationFrame()
+        DispatchQueue.main.async { [weak self] in self?.updateAnimationFrame() }
     }
 
-    private func updateImage() {
-        guard !frames.isEmpty else { return }
-        statusItem.button?.image = frames[frameIndex]
+    private func updateAnimationFrame() {
+        guard let button = statusItem.button, let animationView else { return }
+        button.layoutSubtreeIfNeeded()
+        let rect = button.cell?.imageRect(forBounds: button.bounds) ?? .zero
+        animationView.frame = rect
+        animationView.isHidden = rect.isEmpty
     }
 
     private func updateTitle(show: Bool? = nil, snapshot: SystemSnapshot? = nil) {
+        guard let button = statusItem.button else { return }
         if show ?? preferences.showCPUInMenuBar {
             let cpu = (snapshot ?? monitor.snapshot).cpu.total
-            statusItem.button?.title = String(format: " %.0f%%", cpu)
+            button.title = String(format: " %.0f%%", cpu)
         } else {
-            statusItem.button?.title = ""
+            button.title = ""
         }
+        updateAnimationFrame()
+        // 标题宽度变化后状态项会重新布局，再补一次以拿到最终 imageRect。
+        DispatchQueue.main.async { [weak self] in self?.updateAnimationFrame() }
     }
 
     // MARK: - 动画
-
-    private func scheduleNextFrame() {
-        animationTimer?.invalidate()
-        let timer = Timer(timeInterval: frameInterval(), repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                guard !self.frames.isEmpty else {
-                    self.scheduleNextFrame()
-                    return
-                }
-                self.frameIndex = (self.frameIndex + 1) % self.frames.count
-                self.totalFrameTicks += 1
-                self.updateImage()
-                self.scheduleNextFrame()
-            }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        animationTimer = timer
-    }
 
     private func frameInterval() -> TimeInterval {
         preferences.frameInterval(cpu: monitor.currentCPU)
     }
 
-    private func rescheduleAnimation() {
-        guard animationTimer != nil else { return }
-        scheduleNextFrame()
+    private func updateAnimationInterval() {
+        animationView?.setInterval(frameInterval())
     }
 
     // MARK: - 弹出面板
@@ -405,7 +415,9 @@ final class StatusItemController: NSObject {
     var diagnosticSummary: String {
         let button = statusItem.button
         let windowFrame = popover.contentViewController?.view.window?.frame ?? .zero
-        return "frames=\(frames.count) frame=\(frameIndex) ticks=\(totalFrameTicks) speed=\(String(format: "%.2f", preferences.speedMultiplier)) interval=\(String(format: "%.3f", frameInterval())) mode=\(preferences.speedMode.rawValue) button=\(button != nil) image=\(button?.image != nil) title=\"\(button?.title ?? "")\" popover=\(popover.isShown) size=\(Int(popover.contentSize.width))x\(Int(popover.contentSize.height)) window=\(Int(windowFrame.width))x\(Int(windowFrame.height))"
+        let animating = animationView.map { !$0.isHidden } ?? false
+        let fps = 1.0 / max(frameInterval(), 0.001)
+        return "frames=\(frames.count) fps=\(String(format: "%.1f", fps)) speed=\(String(format: "%.2f", preferences.speedMultiplier)) interval=\(String(format: "%.3f", frameInterval())) mode=\(preferences.speedMode.rawValue) button=\(button != nil) image=\(button?.image != nil) title=\"\(button?.title ?? "")\" anim=\(animating) popover=\(popover.isShown) size=\(Int(popover.contentSize.width))x\(Int(popover.contentSize.height)) window=\(Int(windowFrame.width))x\(Int(windowFrame.height))"
     }
 
     /// 开发期：把真实 NSPopover 的内部渲染结果保存为 PNG，用于校验边距与裁切。
