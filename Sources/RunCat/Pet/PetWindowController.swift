@@ -26,6 +26,7 @@ final class PetWindowController: ObservableObject {
     @Published private(set) var catPetRunning = false
 
     private var panel: NSPanel?
+    private var webRenderer: PetWebRenderer?
     private var watcher: PetHookQueueWatcher?
     private var cancellables = Set<AnyCancellable>()
     private var sleepTimer: Timer?
@@ -35,12 +36,19 @@ final class PetWindowController: ObservableObject {
     private var forceSleep = false
     private var dragStartOrigin: CGPoint?
     private var isDragging = false
+    private var webDragOrigin: CGPoint?
     private var patWorkItem: DispatchWorkItem?
     private let onOpenSettings: () -> Void
+    private let onContextMenu: () -> Void
 
-    init(preferences: PetPreferences, onOpenSettings: @escaping () -> Void) {
+    init(
+        preferences: PetPreferences,
+        onOpenSettings: @escaping () -> Void,
+        onContextMenu: @escaping () -> Void = {}
+    ) {
         self.preferences = preferences
         self.onOpenSettings = onOpenSettings
+        self.onContextMenu = onContextMenu
         self.store = PetSessionStore()
         self.watcher = PetHookQueueWatcher { [weak self] event in
             self?.store.apply(event)
@@ -108,6 +116,14 @@ final class PetWindowController: ObservableObject {
         return "state=\(store.view.state.rawValue) sessions=\(store.sessionCount) sleeping=\(ui.sleeping) catPet=\(catPetRunning) text=\(text)"
     }
 
+    func capturePet(to path: String) {
+        if let webRenderer {
+            webRenderer.snapshot(to: path)
+        } else if let panel {
+            WindowSnapshot.save(window: panel, to: path)
+        }
+    }
+
     func demo(_ kind: PetDemoKind) {
         let now = Date()
         var base = PetHookEvent(
@@ -141,9 +157,15 @@ final class PetWindowController: ObservableObject {
             store.apply(base)
         case .sleep:
             store.clear()
-            DispatchQueue.main.async { [weak self] in
-                self?.forceSleep = true
-                self?.updateSleeping()
+            if let webRenderer {
+                DispatchQueue.main.async {
+                    webRenderer.sleepNow()
+                }
+            } else {
+                DispatchQueue.main.async { [weak self] in
+                    self?.forceSleep = true
+                    self?.updateSleeping()
+                }
             }
             return
         }
@@ -170,17 +192,26 @@ final class PetWindowController: ObservableObject {
 
         store.$view
             .dropFirst()
-            .sink { [weak self] _ in
+            .sink { [weak self] view in
                 DispatchQueue.main.async {
                     self?.noteActivity()
+                    self?.webRenderer?.update(view: view)
                 }
             }
             .store(in: &cancellables)
 
         preferences.$sleepAfterSeconds
             .dropFirst()
-            .sink { [weak self] _ in
+            .sink { [weak self] seconds in
                 self?.updateSleeping()
+                self?.webRenderer?.update(sleepAfterSeconds: seconds)
+            }
+            .store(in: &cancellables)
+
+        preferences.$renderer
+            .dropFirst()
+            .sink { [weak self] _ in
+                self?.recreatePanel()
             }
             .store(in: &cancellables)
     }
@@ -224,31 +255,54 @@ final class PetWindowController: ObservableObject {
         panel.animationBehavior = .none
         panel.isReleasedWhenClosed = false
 
-        let interaction = PetInteraction(
-            dragChanged: { [weak self] translation in
-                self?.dragChanged(translation)
-            },
-            dragEnded: { [weak self] translation in
-                self?.dragEnded(translation)
-            },
-            click: { [weak self] in
-                self?.handleClick()
-            },
-            openSettings: { [weak self] in
-                self?.onOpenSettings()
-            },
-            place: { [weak self] in
-                self?.placeNearPointer()
+        if preferences.renderer == .web {
+            let renderer = PetWebRenderer(
+                view: store.view,
+                sleepAfterSeconds: preferences.sleepAfterSeconds,
+                scale: preferences.scale
+            )
+            renderer.onClick = { [weak self] in
+                self?.handleWebClick() ?? false
             }
-        )
-
-        let root = PetWindowView(
-            store: store,
-            preferences: preferences,
-            ui: ui,
-            interaction: interaction
-        )
-        panel.contentViewController = NSHostingController(rootView: root)
+            renderer.onMove = { [weak self] x, y in
+                self?.webDragMoved(x, y)
+            }
+            renderer.onDragEnd = { [weak self] in
+                self?.webDragEnded()
+            }
+            renderer.onContextMenu = { [weak self] in
+                self?.onContextMenu()
+            }
+            renderer.webView.frame = CGRect(origin: .zero, size: size)
+            renderer.webView.autoresizingMask = [.width, .height]
+            panel.contentView = renderer.webView
+            webRenderer = renderer
+        } else {
+            let interaction = PetInteraction(
+                dragChanged: { [weak self] translation in
+                    self?.dragChanged(translation)
+                },
+                dragEnded: { [weak self] translation in
+                    self?.dragEnded(translation)
+                },
+                click: { [weak self] in
+                    self?.handleClick()
+                },
+                openSettings: { [weak self] in
+                    self?.onOpenSettings()
+                },
+                place: { [weak self] in
+                    self?.placeNearPointer()
+                }
+            )
+            let root = PetWindowView(
+                store: store,
+                preferences: preferences,
+                ui: ui,
+                interaction: interaction
+            )
+            panel.contentViewController = NSHostingController(rootView: root)
+        }
         self.panel = panel
     }
 
@@ -262,7 +316,20 @@ final class PetWindowController: ObservableObject {
         let old = panel.frame
         let origin = CGPoint(x: old.maxX - size.width, y: old.minY)
         panel.setFrame(CGRect(origin: origin, size: size), display: true)
+        webRenderer?.update(scale: Double(scale))
         preferences.setPosition(origin.x, origin.y)
+        updateMouseRegion()
+    }
+
+    private func recreatePanel() {
+        guard let old = panel else { return }
+        let frame = old.frame
+        old.orderOut(nil)
+        panel = nil
+        webRenderer = nil
+        createPanel()
+        panel?.setFrame(frame, display: true)
+        panel?.orderFrontRegardless()
         updateMouseRegion()
     }
 
@@ -363,6 +430,38 @@ final class PetWindowController: ObservableObject {
         } else {
             pat()
         }
+    }
+
+    private func handleWebClick() -> Bool {
+        noteActivity()
+        if let session = store.acknowledge() {
+            focus(session)
+            return true
+        }
+        return false
+    }
+
+    private func webDragMoved(_ x: CGFloat, _ y: CGFloat) {
+        guard let panel else { return }
+        if webDragOrigin == nil {
+            webDragOrigin = panel.frame.origin
+            panel.ignoresMouseEvents = false
+        }
+        guard let origin = webDragOrigin else { return }
+        panel.setFrameOrigin(
+            CGPoint(
+                x: origin.x + x,
+                y: origin.y - y
+            )
+        )
+    }
+
+    private func webDragEnded() {
+        if let panel {
+            preferences.setPosition(panel.frame.minX, panel.frame.minY)
+        }
+        webDragOrigin = nil
+        updateMouseRegion()
     }
 
     private func focus(_ session: PetSession) {

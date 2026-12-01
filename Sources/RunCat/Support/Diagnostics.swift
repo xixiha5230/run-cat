@@ -32,6 +32,15 @@ enum Diagnostics {
             }
         }
 
+        if let petPath = ProcessInfo.processInfo.environment["RUNCAT_SNAPSHOT_PET"],
+           !petPath.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                MainActor.assumeIsolated {
+                    controller.capturePet(to: petPath)
+                }
+            }
+        }
+
         guard let path = ProcessInfo.processInfo.environment["RUNCAT_DIAGNOSTICS"], !path.isEmpty else {
             return
         }

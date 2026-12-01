@@ -1,0 +1,619 @@
+:root {
+  --pet-size: 120px;
+  --green: #2f9e5b;
+  --red: #e5484d;
+  --ink: #1f2328;
+  --muted: #6b7280;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: -apple-system, 'PingFang SC', 'Helvetica Neue', sans-serif;
+}
+#stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 10px;
+  /* 菜单里的“放大/缩小宠物”：窗口按同比例变大，内容一起缩放，锚定底部 */
+  transform: scale(var(--pet-scale, 1));
+  transform-origin: 50% 100%;
+}
+
+/* ---------- 气泡 ---------- */
+#bubble {
+  position: relative;
+  z-index: 2; /* 小花飘到气泡这里时从后面过去，不挡字 */
+  max-width: 216px;
+  margin-bottom: 8px;
+  padding: 7px 12px 8px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  border: 2px solid #d9dde3;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  text-align: center;
+  transform-origin: 50% 100%;
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+  cursor: pointer;
+}
+#bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  border-right: inherit;
+  border-bottom: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+#bubble.hidden {
+  opacity: 0;
+  transform: scale(0.6);
+  pointer-events: none;
+}
+#bubble-text {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+#bubble-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 190px;
+}
+#bubble-sub:empty {
+  display: none;
+}
+body.done #bubble {
+  border-color: var(--green);
+}
+body.done #bubble-text {
+  color: var(--green);
+}
+body.attention #bubble {
+  border-color: var(--red);
+  background: #fff5f5;
+}
+body.attention #bubble-text {
+  color: var(--red);
+}
+body.busy #bubble {
+  padding: 4px 10px 5px;
+  border-color: #e6e8eb;
+}
+body.busy #bubble-text {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* ---------- 萌宠 ---------- */
+#pet {
+  position: relative;
+  width: var(--pet-size);
+  height: var(--pet-size);
+  cursor: grab;
+}
+#pet.dragging {
+  cursor: grabbing;
+}
+.pet-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.28));
+  pointer-events: auto;
+  -webkit-user-drag: none;
+  animation: breathe 3.2s ease-in-out infinite;
+  transition:
+    filter 0.3s,
+    opacity 0.25s;
+}
+/* 平时显示 #img-normal，跑完了切到 #img-done */
+#img-done {
+  opacity: 0;
+}
+body.done #img-done {
+  opacity: 1;
+}
+body.done #img-normal {
+  opacity: 0;
+}
+/* 睡觉形象：横向的蜷缩猫，比头像宽一圈，贴着底部 */
+#img-sleep {
+  inset: auto;
+  left: -30%;
+  bottom: 0;
+  width: 160%;
+  height: auto;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+}
+body.sleep.has-sleep #img-sleep {
+  opacity: 1;
+  pointer-events: auto;
+  animation: sleep-breathe 3.6s ease-in-out infinite;
+}
+body.sleep.has-sleep #img-normal {
+  opacity: 0;
+  pointer-events: none;
+}
+body.sleep.has-sleep #shadow {
+  width: 140%;
+}
+#pet:hover .pet-img {
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.32)) brightness(1.04);
+}
+#shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 70%;
+  height: 12px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.25), transparent 70%);
+  z-index: -1;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.025, 0.975);
+  }
+}
+@keyframes tilt {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes hop {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  15% {
+    transform: translateY(0) scale(1.08, 0.9);
+  }
+  45% {
+    transform: translateY(-30px) scale(0.95, 1.06);
+  }
+  75% {
+    transform: translateY(0) scale(1.06, 0.92);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes shake {
+  0%,
+  40%,
+  100% {
+    transform: translateX(0) rotate(0);
+  }
+  5% {
+    transform: translateX(-7px) rotate(-5deg);
+  }
+  10% {
+    transform: translateX(7px) rotate(5deg);
+  }
+  15% {
+    transform: translateX(-6px) rotate(-4deg);
+  }
+  20% {
+    transform: translateX(6px) rotate(4deg);
+  }
+  25% {
+    transform: translateX(-4px) rotate(-2deg);
+  }
+  30% {
+    transform: translateX(3px) rotate(1deg);
+  }
+}
+@keyframes pulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.75);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.35);
+    opacity: 0;
+  }
+}
+@keyframes sleep-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  45% {
+    transform: scale(1.012, 1.045);
+  }
+}
+@keyframes snooze {
+  0%,
+  100% {
+    transform: rotate(-9deg) translateY(4px) scale(1, 0.97);
+  }
+  50% {
+    transform: rotate(-9deg) translateY(4px) scale(1.02, 0.95);
+  }
+}
+
+#pet-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 100%;
+}
+
+body.busy .pet-img {
+  animation: tilt 1.4s ease-in-out infinite;
+}
+body.done #pet-wrap {
+  animation: hop 0.6s ease-out 3;
+}
+body.done .pet-img {
+  animation: sway 2.2s ease-in-out 1.8s infinite;
+}
+body.attention #pet-wrap {
+  animation: shake 1.3s ease-in-out infinite;
+}
+body.sleep:not(.has-sleep) .pet-img {
+  animation: snooze 4s ease-in-out infinite;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.28)) brightness(0.92);
+}
+body.happy #pet-wrap {
+  animation: hop 0.55s ease-out 1;
+}
+
+#ring {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  width: 150%;
+  height: 150%;
+  border-radius: 50%;
+  border: 4px solid var(--red);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+body.attention #ring {
+  animation: pulse 1.3s ease-out infinite;
+}
+
+#badge {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--red);
+  color: #fff;
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 24px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transform: scale(0);
+  transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+  pointer-events: none;
+}
+body.attention #badge {
+  transform: scale(1);
+}
+body.done #badge {
+  transform: scale(1);
+  background: var(--green);
+  font-size: 14px;
+}
+
+#zzz {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  width: 60px;
+  height: 70px;
+  pointer-events: none;
+  display: none;
+}
+body.sleep #zzz {
+  display: block;
+}
+/* 睡觉形象的猫头在右侧，Zzz 从耳朵上方冒出来 */
+body.sleep.has-sleep #zzz {
+  top: -34px;
+  right: auto;
+  left: 122px;
+}
+#zzz span {
+  position: absolute;
+  left: 4px;
+  bottom: 0;
+  opacity: 0;
+  font-family: 'Chalkboard SE', 'Comic Sans MS', 'PingFang SC', sans-serif;
+  font-weight: 800;
+  color: #8b9cf0;
+  -webkit-text-stroke: 1.5px #fff;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 4px rgba(70, 80, 160, 0.25);
+  animation: z 3.6s ease-out infinite;
+}
+#zzz span:nth-child(1) {
+  --s: 16px;
+  animation-delay: 0s;
+}
+#zzz span:nth-child(2) {
+  --s: 21px;
+  animation-delay: 1.2s;
+  color: #a48bf0;
+}
+#zzz span:nth-child(3) {
+  --s: 27px;
+  animation-delay: 2.4s;
+  color: #7fb2f5;
+}
+#zzz span {
+  font-size: var(--s);
+}
+@keyframes z {
+  0% {
+    transform: translate(0, 0) rotate(-10deg) scale(0.4);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  40% {
+    transform: translate(14px, -22px) rotate(8deg) scale(0.9);
+  }
+  70% {
+    transform: translate(8px, -42px) rotate(-6deg) scale(1.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(24px, -62px) rotate(12deg) scale(1.25);
+    opacity: 0;
+  }
+}
+
+/* ---------- 干活时的小汗珠 ---------- */
+#sweat {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+}
+body.busy #sweat {
+  display: block;
+}
+/* 细长水滴：上尖下圆，高宽比约 1.8 */
+#sweat svg {
+  position: absolute;
+  width: var(--w);
+  height: calc(var(--w) * 1.8);
+  overflow: visible;
+  opacity: 0;
+  transform-origin: 50% 0;
+  filter: drop-shadow(0 1px 1px rgba(30, 90, 160, 0.35));
+  animation: sweat 1.8s ease-in infinite;
+  animation-delay: var(--delay);
+}
+/* 大颗：右额角，经典“流汗”位置 */
+#sweat svg:nth-of-type(1) {
+  --w: 9px;
+  --dx: 3px;
+  --delay: 0s;
+  top: 16%;
+  right: 10%;
+}
+/* 小颗：左右脸颊 */
+#sweat svg:nth-of-type(2) {
+  --w: 6px;
+  --dx: -4px;
+  --delay: 0.6s;
+  top: 38%;
+  left: 4%;
+}
+#sweat svg:nth-of-type(3) {
+  --w: 5px;
+  --dx: 4px;
+  --delay: 1.2s;
+  top: 46%;
+  right: 2%;
+}
+@keyframes sweat {
+  0% {
+    transform: translate(0, -2px) scale(0.3, 0.5);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(0, 0) scale(1, 1);
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), 18px) scale(0.85, 1.1);
+    opacity: 0;
+  }
+}
+
+/* ---------- 跑完了：冒小花 ---------- */
+#flowers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+}
+body.done #flowers {
+  display: block;
+}
+#flowers svg {
+  position: absolute;
+  width: var(--s);
+  height: var(--s);
+  color: var(--c);
+  opacity: 0;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18));
+  animation: bloom 2.4s ease-out infinite;
+  animation-delay: var(--d);
+}
+#flowers svg:nth-of-type(1) {
+  --s: 18px;
+  --c: #ff8fb1;
+  --d: 0s;
+  --dx: -14px;
+  --r: -120deg;
+  top: 22%;
+  left: -6%;
+}
+#flowers svg:nth-of-type(2) {
+  --s: 15px;
+  --c: #ffd447;
+  --d: 0.4s;
+  --dx: 14px;
+  --r: 140deg;
+  top: 12%;
+  right: -6%;
+}
+#flowers svg:nth-of-type(3) {
+  --s: 13px;
+  --c: #c7a6ff;
+  --d: 0.8s;
+  --dx: -8px;
+  --r: 100deg;
+  top: -8%;
+  left: 26%;
+}
+#flowers svg:nth-of-type(4) {
+  --s: 16px;
+  --c: #ff9f7a;
+  --d: 1.2s;
+  --dx: 10px;
+  --r: -90deg;
+  top: -6%;
+  right: 24%;
+}
+#flowers svg:nth-of-type(5) {
+  --s: 12px;
+  --c: #ffb3c9;
+  --d: 1.6s;
+  --dx: -12px;
+  --r: 160deg;
+  top: 52%;
+  left: -10%;
+}
+#flowers svg:nth-of-type(6) {
+  --s: 14px;
+  --c: #8fd18f;
+  --d: 2s;
+  --dx: 12px;
+  --r: -150deg;
+  top: 48%;
+  right: -10%;
+}
+@keyframes bloom {
+  0% {
+    transform: translate(0, 6px) scale(0) rotate(0);
+    opacity: 0;
+  }
+  15% {
+    transform: translate(0, 0) scale(1.15) rotate(calc(var(--r) * 0.3));
+    opacity: 1;
+  }
+  25% {
+    transform: translate(0, -2px) scale(1) rotate(calc(var(--r) * 0.4));
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), -30px) scale(0.7) rotate(var(--r));
+    opacity: 0;
+  }
+}
+
+#cutout-busy {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 16px;
+}
+body.cutting #cutout-busy {
+  display: flex;
+}
+body.drop-over .pet-img {
+  filter: drop-shadow(0 0 10px #4c8dff) brightness(1.08);
+}
+
+.dots::after {
+  content: '';
+  animation: dots 1.2s steps(4) infinite;
+}
+@keyframes dots {
+  0% {
+    content: '';
+  }
+  25% {
+    content: '.';
+  }
+  50% {
+    content: '..';
+  }
+  75% {
+    content: '...';
+  }
+}
+
+/* React root */
+#root {
+  position: absolute;
+  inset: 0;
+}

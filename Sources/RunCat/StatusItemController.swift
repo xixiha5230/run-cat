@@ -12,9 +12,11 @@ final class StatusItemController: NSObject {
     private var frames: [NSImage] = []
     private var animationView: RunnerAnimationView?
     private let petPreferences = PetPreferences()
-    private lazy var petController = PetWindowController(preferences: petPreferences) { [weak self] in
-        self?.openSettings()
-    }
+    private lazy var petController = PetWindowController(
+        preferences: petPreferences,
+        onOpenSettings: { [weak self] in self?.openSettings() },
+        onContextMenu: { [weak self] in self?.showPetContextMenu() }
+    )
     private var cancellables = Set<AnyCancellable>()
 
     init(monitor: SystemMonitor, preferences: Preferences) {
@@ -408,6 +410,28 @@ final class StatusItemController: NSObject {
         }
     }
 
+    private func showPetContextMenu() {
+        let location = NSEvent.mouseLocation
+        let menu = NSMenu()
+        menu.addItem(petMenuItem())
+        menu.addItem(.separator())
+        let settingsItem = NSMenuItem(
+            title: "RunCat 设置…",
+            action: #selector(menuOpenSettings),
+            keyEquivalent: ""
+        )
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+        let quitItem = NSMenuItem(
+            title: "退出 RunCat",
+            action: #selector(menuQuit),
+            keyEquivalent: ""
+        )
+        quitItem.target = self
+        menu.addItem(quitItem)
+        menu.popUp(positioning: nil, at: location, in: nil)
+    }
+
     private func petMenuItem() -> NSMenuItem {
         let preferences = petController.preferences
         let root = NSMenuItem(title: "桌宠", action: nil, keyEquivalent: "")
@@ -578,5 +602,9 @@ final class StatusItemController: NSObject {
               let rep = NSBitmapImageRep(data: tiff),
               let png = rep.representation(using: .png, properties: [:]) else { return }
         try? png.write(to: URL(fileURLWithPath: path))
+    }
+
+    func capturePet(to path: String) {
+        petController.capturePet(to: path)
     }
 }

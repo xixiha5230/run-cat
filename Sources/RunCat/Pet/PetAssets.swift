@@ -5,6 +5,33 @@ enum PetAssets {
     static let done = load("pet-done.png")
     static let sleep = load("pet-sleep.png")
 
+    static func dataURLs() -> (normal: String, done: String, sleep: String) {
+        (
+            dataURL(named: "pet.png") ?? "",
+            dataURL(named: "pet-done.png") ?? "",
+            dataURL(named: "pet-sleep.png") ?? ""
+        )
+    }
+
+    private static func dataURL(named name: String) -> String? {
+        for url in candidates(name) {
+            guard let image = NSImage(contentsOf: url),
+                  let tiff = image.tiffRepresentation,
+                  let rep = NSBitmapImageRep(data: tiff),
+                  let png = rep.representation(using: .png, properties: [:]) else {
+                continue
+            }
+            return "data:image/png;base64,\(png.base64EncodedString())"
+        }
+        guard let image = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: nil),
+              let tiff = image.tiffRepresentation,
+              let rep = NSBitmapImageRep(data: tiff),
+              let png = rep.representation(using: .png, properties: [:]) else {
+            return nil
+        }
+        return "data:image/png;base64,\(png.base64EncodedString())"
+    }
+
     private static func load(_ name: String) -> NSImage? {
         for url in candidates(name) {
             if let image = NSImage(contentsOf: url) {
