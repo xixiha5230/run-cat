@@ -203,7 +203,7 @@ jobs:
             在安全性区域点击「仍要打开」。
           - 首次放行后，后续可以直接双击打开。
 
-          详细说明见压缩包内的 `INSTALL.txt`。
+          详细说明见 DMG 内的 `INSTALL.txt`。
           EOF
           fi
           echo "NOTES=$NOTES" >> "$GITHUB_ENV"
@@ -215,7 +215,7 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --notes-file "$NOTES"
+            gh release edit "$GITHUB_REF_NAME" --draft=false --notes-file "$NOTES"
             gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' |
               while read -r asset; do
                 if [[ "$asset" == *.zip ]]; then
@@ -228,4 +228,5 @@ jobs:
               --verify-tag \
               --title "RunCat $GITHUB_REF_NAME" \
               --notes-file "$NOTES"
+            gh release edit "$GITHUB_REF_NAME" --draft=false
           fi
