@@ -37,9 +37,8 @@
 
 - 透明桌宠窗口，支持 **干活中 / 等你确认 / 跑完了 / 睡觉** 四种状态，
   气泡会汇总多个 Agent 会话。
-- 默认「完全复刻」模式直接使用系统 WebKit 加载 Cat Pet 原版 React/CSS 渲染层，
-  气泡、字体、阴影、汗珠、小花、Zzz 等外观和动画与原版一致；设置里可切到
-  「原生轻量」模式（Core Animation），内存更低，但视觉是近似实现。
+- 完全原生实现：气泡、字体、阴影、汗珠、小花、Zzz、红圈和徽标全部用
+  AppKit + Core Animation 绘制，不引入 WebKit、Electron 或 Chromium。
 - 直接兼容 Cat Pet 已安装的 hook 队列（Codex / Claude / Cursor 等），
   不需要重新安装 hooks；如果 Cat Pet 还在运行，会暂停接收以避免抢事件，
   退出 Cat Pet 后自动接管。
@@ -111,7 +110,7 @@ Resources/Info.plist
 | 电池 | `IOPSGetPowerSourceDescription` + IORegistry `AppleSmartBattery`（循环/温度/健康度） |
 | 网络 | `NET_RT_IFLIST2` 读 64 位收发计数，`getifaddrs` 取本地 IP，SCDynamicStore 判断主网卡 |
 | 菜单栏 | `NSStatusItem` + `CALayer` 的 `CAKeyframeAnimation` 逐帧播放，变速不重启动画，避免逐帧替换 `button.image` 触发 WindowServer 重绘 |
-| 桌宠 | 默认透明 `NSPanel` + 系统 `WKWebView` 复用 Cat Pet 原版 HTML/CSS；可选原生 `CALayer` 轻量渲染 |
+| 桌宠 | 透明 `NSPanel` + AppKit/Core Animation 原生绘制气泡、图片和所有状态动画 |
 | 面板 | `NSPopover` + `NSHostingController`，SwiftUI 绘制卡片与迷你曲线 |
 | 猫 | 贝塞尔曲线 + 胶囊腿，8 帧循环，身体前倾/起伏/尾巴摆动 |
 
@@ -137,4 +136,3 @@ swift build                       # 编译
 - 电池信息在无电池的 Mac mini / Mac Studio 上显示「未检测到」。
 - 网络速度显示为主网卡的实时速率，与服务商/应用层统计可能存在差异。
 - 桌宠目前直接复用 Cat Pet 的 hook 队列；Cursor 数据库补全、自动已读和自动抠图换形象尚未搬入。
-- WebKit「完全复刻」模式会多一个系统 WebContent 进程（约 60MB）；想省内存可切到原生轻量模式。

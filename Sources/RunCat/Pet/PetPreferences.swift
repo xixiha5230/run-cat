@@ -3,19 +3,6 @@ import Foundation
 
 @MainActor
 final class PetPreferences: ObservableObject {
-    enum Renderer: String, CaseIterable, Identifiable {
-        case web
-        case native
-
-        var id: String { rawValue }
-        var title: String {
-            switch self {
-            case .web: return "完全复刻（WebKit）"
-            case .native: return "原生轻量"
-            }
-        }
-    }
-
     private enum Keys {
         static let enabled = "petEnabled"
         static let scale = "petScale"
@@ -23,7 +10,6 @@ final class PetPreferences: ObservableObject {
         static let muted = "petMuted"
         static let x = "petX"
         static let y = "petY"
-        static let renderer = "petRenderer"
     }
 
     private let defaults: UserDefaults
@@ -44,10 +30,6 @@ final class PetPreferences: ObservableObject {
         didSet { defaults.set(muted, forKey: Keys.muted) }
     }
 
-    @Published var renderer: Renderer {
-        didSet { defaults.set(renderer.rawValue, forKey: Keys.renderer) }
-    }
-
     @Published var x: Double?
     @Published var y: Double?
 
@@ -62,9 +44,6 @@ final class PetPreferences: ObservableObject {
             defaults.object(forKey: Keys.sleepAfter) as? Double ?? imported.sleepAfterSeconds
         )
         muted = defaults.object(forKey: Keys.muted) as? Bool ?? imported.muted
-        renderer = Renderer(
-            rawValue: defaults.string(forKey: Keys.renderer) ?? ""
-        ) ?? .web
         x = defaults.object(forKey: Keys.x) as? Double ?? imported.x
         y = defaults.object(forKey: Keys.y) as? Double ?? imported.y
 
@@ -77,7 +56,6 @@ final class PetPreferences: ObservableObject {
         if defaults.object(forKey: Keys.muted) == nil {
             defaults.set(muted, forKey: Keys.muted)
         }
-        defaults.set(renderer.rawValue, forKey: Keys.renderer)
         if let x { defaults.set(x, forKey: Keys.x) }
         if let y { defaults.set(y, forKey: Keys.y) }
     }

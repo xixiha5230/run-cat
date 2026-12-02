@@ -17,21 +17,6 @@ struct PetSettingsView: View {
                 Toggle("启用桌面萌宠", isOn: $preferences.enabled)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("渲染方式").font(.system(size: 12, weight: .semibold))
-                    Picker("渲染方式", selection: $preferences.renderer) {
-                        ForEach(PetPreferences.Renderer.allCases) { renderer in
-                            Text(renderer.title).tag(renderer)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    Text("完全复刻使用系统 WebKit 播放 Cat Pet 原版 CSS 动画；原生轻量使用 Core Animation，内存更低。")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text("宠物大小")
                         Slider(value: $preferences.scale, in: 0.5...2.0, step: 0.05)

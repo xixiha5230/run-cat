@@ -35,10 +35,6 @@ cp "Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
 if [ -d "Resources/Pet" ]; then
     cp -R "Resources/Pet" "$APP_DIR/Contents/Resources/Pet"
 fi
-if [ -d "Resources/PetWeb" ]; then
-    cp -R "Resources/PetWeb" "$APP_DIR/Contents/Resources/PetWeb"
-fi
-
 echo "==> 生成图标"
 mkdir -p build
 ".build/$CONFIG/RunCat" --render-icon build/icon_1024.png
