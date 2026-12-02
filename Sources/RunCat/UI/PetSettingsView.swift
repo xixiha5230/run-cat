@@ -60,6 +60,9 @@ struct PetSettingsView: View {
                         Button("睡觉") { controller.demo(.sleep) }
                     }
                     .controlSize(.small)
+                    Text("每次演示 10 秒后自动恢复到真实状态。")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
                 }
 
                 if controller.catPetRunning {

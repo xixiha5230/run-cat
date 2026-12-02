@@ -32,9 +32,12 @@ final class PetWindowController: ObservableObject {
     private var mouseTimer: Timer?
     private var catPetCheckTimer: Timer?
     private var lastActivity = Date()
-    private var forceSleep = false
+    private var demoView: PetViewState?
+    private var demoSleeping = false
+    private var demoResetWorkItem: DispatchWorkItem?
     private var isDragging = false
     private var patWorkItem: DispatchWorkItem?
+    private static let demoDuration: TimeInterval = 10
     private let onOpenSettings: () -> Void
     private let onContextMenu: () -> Void
 
@@ -47,6 +50,7 @@ final class PetWindowController: ObservableObject {
         self.onOpenSettings = onOpenSettings
         self.onContextMenu = onContextMenu
         self.store = PetSessionStore()
+        self.store.remove(id: "codex:demo")
         self.watcher = PetHookQueueWatcher { [weak self] event in
             self?.store.apply(event)
         }
@@ -71,6 +75,7 @@ final class PetWindowController: ObservableObject {
     }
 
     func stop() {
+        resetDemo()
         panel?.orderOut(nil)
         mouseTimer?.invalidate()
         mouseTimer = nil
@@ -99,15 +104,16 @@ final class PetWindowController: ObservableObject {
     }
 
     func clearReminders() {
+        resetDemo()
         store.clear()
-        forceSleep = false
-        updateSleeping()
+        noteActivity()
     }
 
     var diagnosticSummary: String {
-        let text = store.view.text.replacingOccurrences(of: " ", with: "_")
+        let view = effectiveView
+        let text = view.text.replacingOccurrences(of: " ", with: "_")
         let frame = panel?.frame ?? .zero
-        return "state=\(store.view.state.rawValue) sessions=\(store.sessionCount) sleeping=\(ui.sleeping) catPet=\(catPetRunning) scale=\(preferences.scale) canvasScale=\(canvas?.scale ?? -1) panel=\(Int(frame.width))x\(Int(frame.height)) text=\(text)"
+        return "state=\(view.state.rawValue) sessions=\(store.sessionCount) sleeping=\(effectiveSleeping) catPet=\(catPetRunning) scale=\(preferences.scale) canvasScale=\(canvas?.scale ?? -1) panel=\(Int(frame.width))x\(Int(frame.height)) text=\(text)"
     }
 
     func capturePet(to path: String) {
@@ -117,45 +123,38 @@ final class PetWindowController: ObservableObject {
     }
 
     func demo(_ kind: PetDemoKind) {
-        let now = Date()
-        var base = PetHookEvent(
-            source: .codex,
-            kind: .promptSubmit,
-            sessionId: "demo",
-            cwd: "/demo/my-project",
-            label: "my-project",
-            toolName: nil,
-            message: nil,
-            bundleId: "com.openai.codex",
-            terminal: nil,
-            timestamp: now
-        )
-
+        noteActivity()
+        demoResetWorkItem?.cancel()
         switch kind {
         case .busy:
-            store.apply(base)
+            demoView = PetViewState(state: .busy, text: "干活中…", sub: "")
+            demoSleeping = false
         case .attention:
-            store.apply(base)
-            base.kind = .permissionRequest
-            base.toolName = "Bash"
-            base.message = "需要你点确认"
-            base.timestamp = now.addingTimeInterval(0.2)
-            store.apply(base)
+            demoView = PetViewState(
+                state: .attention,
+                text: "「my-project」要你点确认！",
+                sub: "需要你点确认"
+            )
+            demoSleeping = false
         case .done:
-            base.timestamp = now.addingTimeInterval(-3)
-            store.apply(base)
-            base.kind = .done
-            base.timestamp = now
-            store.apply(base)
+            demoView = PetViewState(
+                state: .done,
+                text: "「my-project」跑完啦～",
+                sub: "用时 3 秒"
+            )
+            demoSleeping = false
         case .sleep:
-            store.clear()
-            DispatchQueue.main.async { [weak self] in
-                self?.forceSleep = true
-                self?.updateSleeping()
-            }
-            return
+            demoView = .idle
+            demoSleeping = true
         }
-        noteActivity()
+        applyCurrentPetState()
+        updateMouseRegion()
+
+        let work = DispatchWorkItem { [weak self] in
+            self?.resetDemo()
+        }
+        demoResetWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.demoDuration, execute: work)
     }
 
     // MARK: - Window
@@ -185,7 +184,7 @@ final class PetWindowController: ObservableObject {
             .sink { [weak self] view in
                 DispatchQueue.main.async {
                     self?.noteActivity()
-                    self?.canvas?.apply(view: view)
+                    self?.applyCurrentPetState()
                 }
             }
             .store(in: &cancellables)
@@ -199,8 +198,8 @@ final class PetWindowController: ObservableObject {
 
         ui.$sleeping
             .dropFirst()
-            .sink { [weak self] sleeping in
-                self?.canvas?.sleeping = sleeping
+            .sink { [weak self] _ in
+                self?.applyCurrentPetState()
             }
             .store(in: &cancellables)
 
@@ -259,8 +258,8 @@ final class PetWindowController: ObservableObject {
         let canvas = PetCanvasView(frame: CGRect(origin: .zero, size: size))
         canvas.autoresizingMask = [.width, .height]
         canvas.scale = scale
-        canvas.apply(view: store.view)
-        canvas.sleeping = ui.sleeping
+        canvas.apply(view: effectiveView)
+        canvas.sleeping = effectiveSleeping
         canvas.transientText = ui.transientText
         canvas.onClick = { [weak self] in self?.handleClick() }
         canvas.onDragBegan = { [weak self] in self?.dragBegan() }
@@ -336,7 +335,7 @@ final class PetWindowController: ObservableObject {
             height: 165 * scale
         )
         let hasBubble = ui.transientText != nil
-            || !(store.view.text.isEmpty && store.view.sub.isEmpty)
+            || !(effectiveView.text.isEmpty && effectiveView.sub.isEmpty)
         let bubbleRect = CGRect(
             x: frame.minX,
             y: frame.maxY - 120 * scale,
@@ -367,6 +366,10 @@ final class PetWindowController: ObservableObject {
 
     private func handleClick() {
         noteActivity()
+        if demoView != nil {
+            pat()
+            return
+        }
         if let session = store.acknowledge() {
             focus(session)
         } else {
@@ -411,20 +414,36 @@ final class PetWindowController: ObservableObject {
 
     private func noteActivity() {
         lastActivity = Date()
-        forceSleep = false
         updateSleeping()
     }
 
     private func updateSleeping() {
-        let idleEnough: Bool
-        if forceSleep {
-            idleEnough = true
-        } else if preferences.sleepAfterSeconds > 0 {
-            idleEnough = Date().timeIntervalSince(lastActivity) >= preferences.sleepAfterSeconds
-        } else {
-            idleEnough = false
-        }
+        let idleEnough = preferences.sleepAfterSeconds > 0
+            && Date().timeIntervalSince(lastActivity) >= preferences.sleepAfterSeconds
         ui.sleeping = store.view.state == .idle && idleEnough
+    }
+
+    private var effectiveView: PetViewState {
+        demoView ?? store.view
+    }
+
+    private var effectiveSleeping: Bool {
+        demoSleeping || ui.sleeping
+    }
+
+    private func applyCurrentPetState() {
+        canvas?.apply(view: effectiveView)
+        canvas?.sleeping = effectiveSleeping
+    }
+
+    private func resetDemo() {
+        demoResetWorkItem?.cancel()
+        demoResetWorkItem = nil
+        guard demoView != nil || demoSleeping else { return }
+        demoView = nil
+        demoSleeping = false
+        applyCurrentPetState()
+        updateMouseRegion()
     }
 
     private func syncHookWatcher() {
