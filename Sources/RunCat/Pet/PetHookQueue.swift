@@ -17,6 +17,11 @@ enum PetHookEventDecoder {
         let normalized = normalizeEvent(rawEvent)
         guard var kind = eventKind(normalized) else { return nil }
 
+        if source == .cursor, normalized == "stop",
+           firstString(payload, ["status"]) == "aborted" {
+            kind = .interrupt
+        }
+
         if kind == .permissionRequest {
             let notification = firstString(payload, ["notification_type", "notificationType"]) ?? ""
             if notification == "idle_prompt" || notification == "auth_success" {
@@ -92,7 +97,7 @@ enum PetHookEventDecoder {
 
     private static func eventKind(_ name: String) -> PetEventKind? {
         switch name {
-        case "sessionstart", "registered":
+        case "sessionstart", "registered", "agentspawn":
             return .sessionStart
         case "userpromptsubmit", "promptsubmit", "beforesubmitprompt",
              "preuserprompt", "preinvocation", "beforeagent", "agentstart":
@@ -110,7 +115,8 @@ enum PetHookEventDecoder {
             return .interrupt
         case "sessionend", "idle", "sessionshutdown":
             return .sessionEnd
-        case "working", "activity", "beforemodel", "aftermodel":
+        case "working", "activity", "beforemodel", "aftermodel",
+             "afteragentresponse":
             return .activity
         default:
             return nil

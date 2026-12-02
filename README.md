@@ -19,7 +19,8 @@
   也可切换为固定速度。动画由 Core Animation 在图层里播放，不需要逐帧替换菜单栏图片，
   菜单栏待机时 App 本身约 1% CPU。
 - **桌面萌宠**：可拖动的透明桌宠，显示「干活中 / 等你确认 / 跑完了 / 睡觉」，
-  带气泡、缩放、静音、空闲睡眠和多会话汇总；直接兼容 Cat Pet 已安装的 hook 队列。
+  带气泡、缩放、静音、空闲睡眠和多会话汇总；内置 Agent hook 安装器，也兼容
+  Cat Pet 已安装的 hook 队列。
 - **系统状态面板**：CPU（系统/用户/空闲 + 迷你曲线）、内存（App/联动/压缩/压力）、
   储存占用条、电池（电源、最大容量、循环、温度）、网络（网卡、本地 IP、上下行速率）。
 - **CPU 曲线有缓存**：保留最近约 2 分钟采样并写入 UserDefaults，
@@ -39,8 +40,11 @@
   气泡会汇总多个 Agent 会话。
 - 完全原生实现：气泡、字体、阴影、汗珠、小花、Zzz、红圈和徽标全部用
   AppKit + Core Animation 绘制，不引入 WebKit、Electron 或 Chromium。
-- 直接兼容 Cat Pet 已安装的 hook 队列（Codex / Claude / Cursor 等），
-  不需要重新安装 hooks；如果 Cat Pet 还在运行，会暂停接收以避免抢事件，
+- **多 Agent Hooks**：设置页会自动检测本机安装的 Codex、Claude Code、Cursor、
+  Gemini CLI、opencode、Windsurf、Antigravity、GitHub Copilot CLI、Kiro CLI、
+  Factory Droid、Grok Build 和 Pi，可逐个启停或一键全部安装。写入前会备份原配置，
+  只增删 RunCat 自己的 hook，不覆盖 Orca、git-ai 等其他工具。
+- 直接兼容 Cat Pet 已安装的 hook 队列；如果 Cat Pet 还在运行，会暂停接收以避免抢事件，
   退出 Cat Pet 后自动接管。
 - 支持拖动、点击确认并跳回对应 Codex 会话、右键菜单、缩放、静音、
   空闲睡眠和回到右下角。
@@ -119,6 +123,9 @@ Resources/Info.plist
 ```bash
 swift build                       # 编译
 .build/debug/RunCat --stats       # 打印一次真实系统采样
+.build/debug/RunCat --hook-status # 查看本机 Agent hooks 状态
+.build/debug/RunCat --install-hooks   # 为检测到的 Agent 安装 hooks
+.build/debug/RunCat --uninstall-hooks # 只移除 RunCat 自己的 hooks
 .build/debug/RunCat --render-popover /tmp/p.png          # 离屏渲染面板（深色）
 .build/debug/RunCat --render-popover-light /tmp/p.png    # 浅色
 .build/debug/RunCat --render-cat /tmp/cat.png classic    # 猫猫帧总览（classic/chubby/cheetah/kitten）
@@ -135,4 +142,5 @@ swift build                       # 编译
   ad-hoc 签名在部分系统上可能被拒绝，设置里会给出错误提示。
 - 电池信息在无电池的 Mac mini / Mac Studio 上显示「未检测到」。
 - 网络速度显示为主网卡的实时速率，与服务商/应用层统计可能存在差异。
-- 桌宠目前直接复用 Cat Pet 的 hook 队列；Cursor 数据库补全、自动已读和自动抠图换形象尚未搬入。
+- 桌宠目前使用 Cat Pet 兼容的 hook 队列；Cursor 的等待确认数据库补全、自动已读和
+  自动抠图换形象尚未搬入。

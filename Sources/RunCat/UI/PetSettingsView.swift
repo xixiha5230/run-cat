@@ -3,7 +3,7 @@ import SwiftUI
 struct PetSettingsView: View {
     @ObservedObject var controller: PetWindowController
     @ObservedObject var preferences: PetPreferences
-    @State private var hooksInstalled = PetHookInstaller.isCodexInstalled
+    @State private var hookStatuses: [PetHookAgentStatus] = []
     @State private var hookMessage: String?
 
     init(controller: PetWindowController) {
@@ -81,17 +81,36 @@ struct PetSettingsView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("Codex Agent Hooks").font(.system(size: 12, weight: .semibold))
+                        Text("Agent Hooks").font(.system(size: 12, weight: .semibold))
                         Spacer()
-                        if hooksInstalled {
-                            Label("已安装", systemImage: "checkmark.circle.fill")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.green)
-                        } else {
-                            Button("安装 Codex Hooks") { installHooks() }
+                        if !hookStatuses.isEmpty {
+                            Text("已启用 \(installedHookCount) / \(hookStatuses.count)")
+                                .font(.system(size: 10.5))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        if installedHookCount < hookStatuses.count {
+                            Button("全部安装") { installAllHooks() }
                                 .controlSize(.small)
                         }
                     }
+
+                    if hookStatuses.isEmpty {
+                        Text("没有检测到已安装的 Agent。打开过对应 CLI 后再进来看即可。")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        VStack(spacing: 2) {
+                            ForEach(hookStatuses) { status in
+                                hookRow(status)
+                            }
+                        }
+                        Text("会先备份原配置，只增删本应用的 hook；新开的 Agent 会话生效。")
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(.tertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
                     if let hookMessage {
                         Text(hookMessage)
                             .font(.system(size: 10.5))
@@ -105,7 +124,7 @@ struct PetSettingsView: View {
                         .fill(Color.primary.opacity(0.04))
                 )
 
-                Text("桌宠兼容 Cat Pet 已经安装的 hook 队列（Codex、Claude、Cursor 等），不需要重新配置；退出 Cat Pet 后可无缝接管。")
+                Text("内置安装器支持 Codex、Claude、Cursor、Gemini、opencode、Windsurf、Antigravity、Copilot、Kiro、Droid、Grok 和 Pi；也会兼容 Cat Pet 已经写入的 hook 队列。")
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -113,19 +132,82 @@ struct PetSettingsView: View {
             .padding(22)
         }
         .onAppear {
-            hooksInstalled = PetHookInstaller.isCodexInstalled
+            refreshHooks()
         }
     }
 
-    private func installHooks() {
-        do {
-            let changed = try PetHookInstaller.installCodexHooks()
-            hooksInstalled = true
-            hookMessage = changed
-                ? "已写入 ~/.codex/hooks.json（原文件已备份），新开的 Codex 会话生效。"
-                : "Codex hooks 已经是最新状态。"
-        } catch {
-            hookMessage = error.localizedDescription
+    private var installedHookCount: Int {
+        hookStatuses.filter(\.installed).count
+    }
+
+    @ViewBuilder
+    private func hookRow(_ status: PetHookAgentStatus) -> some View {
+        HStack(spacing: 8) {
+            Toggle(
+                isOn: Binding(
+                    get: { status.installed },
+                    set: { setHook(status.integration, enabled: $0) }
+                )
+            ) {
+                Text(status.integration.displayName)
+                    .font(.system(size: 11.5))
+            }
+            .toggleStyle(.checkbox)
+
+            if !status.integration.supportsWaiting {
+                Text("仅运行状态")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.tertiary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color.primary.opacity(0.055))
+                    )
+            }
+            Spacer()
         }
+        .frame(height: 23)
+        .help(status.integration.note ?? status.integration.fileURL(
+            homeDirectory: FileManager.default.homeDirectoryForCurrentUser
+        ).path)
+    }
+
+    private func refreshHooks() {
+        hookStatuses = PetHookInstaller.detectedStatuses()
+    }
+
+    private func setHook(_ integration: PetHookIntegration, enabled: Bool) {
+        do {
+            if enabled {
+                let result = try PetHookInstaller.install(integration)
+                hookMessage = result.changed
+                    ? "\(integration.displayName) 已启用，新会话生效。"
+                    : "\(integration.displayName) 已经是最新状态。"
+            } else {
+                let result = try PetHookInstaller.uninstall(integration)
+                hookMessage = result.changed
+                    ? "\(integration.displayName) 已移除本应用的 hook。"
+                    : "\(integration.displayName) 没有需要移除的 hook。"
+            }
+            refreshHooks()
+        } catch {
+            hookMessage = "\(integration.displayName)：\(error.localizedDescription)"
+            refreshHooks()
+        }
+    }
+
+    private func installAllHooks() {
+        let results = PetHookInstaller.installDetected()
+        let failures = results.compactMap { result -> String? in
+            guard let error = result.error else { return nil }
+            return "\(result.agent.displayName)：\(error)"
+        }
+        if failures.isEmpty {
+            hookMessage = "已更新 \(results.count) 个 Agent 的 hooks，新会话生效。"
+        } else {
+            hookMessage = "有 \(failures.count) 个 Agent 安装失败：\(failures.joined(separator: "；"))"
+        }
+        refreshHooks()
     }
 }

@@ -6,6 +6,9 @@ application.setActivationPolicy(.accessory)
 var applicationDelegate: AppDelegate?
 
 MainActor.assumeIsolated {
+    if let exitCode = PetHookCLI.runFromCommandLine() {
+        exit(exitCode)
+    }
     if let exitCode = PreviewRenderer.runFromCommandLine() {
         exit(exitCode)
     }
