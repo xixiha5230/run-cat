@@ -1,0 +1,23 @@
+Sources/RunCat/Pet/PetWindowController.swift
+  s_d5651e635431ec::t_e0cb3bc3ad241a 35-37,40,53,78,107,109,113-114,116,126-127,130-131,133-138,140-145,147-148,150-157,187,201-202,261-262,338,369-372,421-422,426-446
+Sources/RunCat/UI/PetSettingsView.swift
+  s_d5651e635431ec::t_bf607405f6edd7 63-65
+README.md
+  s_d5651e635431ec::t_bf607405f6edd7 24-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "71fe8e85cd2c112c21da61175d957a717c474405",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "xixiha5230 <31526189+xixiha5230@users.noreply.github.com>"
+    }
+  }
+}
