@@ -1,0 +1,23 @@
+scripts/package_app.sh
+  s_d5651e635431ec::t_51dcfc78d98bb8 2,23-24,46
+.github/workflows/build-release.yml
+  s_d5651e635431ec::t_51dcfc78d98bb8 130,183,214-219
+README.md
+  s_d5651e635431ec::t_51dcfc78d98bb8 84,120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "3b89e20e5f040d1a327e424961cf13dbfdcb7cf3",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "xixiha5230 <31526189+xixiha5230@users.noreply.github.com>"
+    }
+  }
+}
