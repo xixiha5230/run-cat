@@ -114,7 +114,7 @@ Resources/Info.plist
 | 电池 | `IOPSGetPowerSourceDescription` + IORegistry `AppleSmartBattery`（循环/温度/健康度） |
 | 网络 | `NET_RT_IFLIST2` 读 64 位收发计数，`getifaddrs` 取本地 IP，SCDynamicStore 判断主网卡 |
 | 菜单栏 | `NSStatusItem` + `CALayer` 的 `CAKeyframeAnimation` 逐帧播放，变速不重启动画，避免逐帧替换 `button.image` 触发 WindowServer 重绘 |
-| 桌宠 | 透明 `NSPanel` + AppKit/Core Animation 原生绘制气泡、图片和所有状态动画 |
+| 桌宠 | 透明 `NSPanel` + AppKit/Core Animation 原生绘制气泡、图片和所有状态动画；拖动交给 `NSWindow.performDrag`，由 Window Server 移动 |
 | 面板 | `NSPopover` + `NSHostingController`，SwiftUI 绘制卡片与迷你曲线 |
 | 猫 | 贝塞尔曲线 + 胶囊腿，8 帧循环，身体前倾/起伏/尾巴摆动 |
 

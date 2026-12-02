@@ -49,7 +49,7 @@ final class PetCanvasView: NSView {
         }
     }
     var onClick: () -> Void = {}
-    var onDragChanged: (CGSize) -> Void = { _ in }
+    var onDragBegan: () -> Void = {}
     var onDragEnded: () -> Void = {}
     var onContextMenu: () -> Void = {}
 
@@ -108,9 +108,12 @@ final class PetCanvasView: NSView {
     private var dotsStep = 0
 
     private var trackingArea: NSTrackingArea?
+    private var mouseDownEvent: NSEvent?
     private var mouseDownPoint: NSPoint?
-    private var lastDragPoint: NSPoint?
     private var dragged = false
+    private var dragHandedOff = false
+    private var suppressClick = false
+    private var dragReleaseTimer: Timer?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -872,37 +875,77 @@ final class PetCanvasView: NSView {
     // MARK: - Mouse
 
     override func mouseDown(with event: NSEvent) {
+        mouseDownEvent = event
         mouseDownPoint = convert(event.locationInWindow, from: nil)
-        lastDragPoint = mouseDownPoint
         dragged = false
+        dragHandedOff = false
+        suppressClick = false
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let start = mouseDownPoint else { return }
         let point = convert(event.locationInWindow, from: nil)
-        if !dragged {
-            guard hypot(point.x - start.x, point.y - start.y) > 3 * scale else { return }
-            dragged = true
+        guard !dragged,
+              hypot(point.x - start.x, point.y - start.y) > 3 * scale,
+              let downEvent = mouseDownEvent else {
+            return
         }
-        if let last = lastDragPoint {
-            onDragChanged(CGSize(width: point.x - last.x, height: point.y - last.y))
-        }
-        lastDragPoint = point
+
+        dragged = true
+        dragHandedOff = true
+        mouseDownEvent = nil
+        mouseDownPoint = nil
+        onDragBegan()
+
+        // 交给 Window Server 拖动，与普通窗口使用同一条原生移动链路。
+        window?.performDrag(with: downEvent)
+        watchDragRelease()
     }
 
     override func mouseUp(with event: NSEvent) {
-        if dragged {
-            onDragEnded()
+        if dragged || dragHandedOff || suppressClick {
+            finishDrag()
         } else {
             onClick()
         }
+        suppressClick = false
+        mouseDownEvent = nil
         mouseDownPoint = nil
-        lastDragPoint = nil
         dragged = false
+        dragHandedOff = false
     }
 
     override func rightMouseDown(with event: NSEvent) {
         onContextMenu()
+    }
+
+    /// Window Server 接管拖动后可能收不到 mouseUp；这里只看按键是否释放，
+    /// 用于保存位置和恢复命中区域，不参与窗口移动。
+    private func watchDragRelease() {
+        dragReleaseTimer?.invalidate()
+        let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] timer in
+            guard let self else {
+                timer.invalidate()
+                return
+            }
+            if NSEvent.pressedMouseButtons & 0x1 == 0 {
+                self.finishDrag()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        dragReleaseTimer = timer
+    }
+
+    private func finishDrag() {
+        guard dragHandedOff else { return }
+        dragHandedOff = false
+        dragged = false
+        suppressClick = true
+        mouseDownEvent = nil
+        mouseDownPoint = nil
+        dragReleaseTimer?.invalidate()
+        dragReleaseTimer = nil
+        onDragEnded()
     }
 
     // MARK: - Transitions

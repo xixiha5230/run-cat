@@ -248,7 +248,9 @@ final class PetWindowController: ObservableObject {
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.hidesOnDeactivate = false
-        panel.isMovable = false
+        // 内容视图用 performDrag 交给 Window Server 移动。
+        panel.isMovable = true
+        panel.isMovableByWindowBackground = false
         panel.isFloatingPanel = true
         panel.becomesKeyOnlyIfNeeded = true
         panel.animationBehavior = .none
@@ -261,7 +263,7 @@ final class PetWindowController: ObservableObject {
         canvas.sleeping = ui.sleeping
         canvas.transientText = ui.transientText
         canvas.onClick = { [weak self] in self?.handleClick() }
-        canvas.onDragChanged = { [weak self] delta in self?.dragChanged(delta) }
+        canvas.onDragBegan = { [weak self] in self?.dragBegan() }
         canvas.onDragEnded = { [weak self] in self?.dragEnded() }
         canvas.onContextMenu = { [weak self] in self?.onContextMenu() }
         panel.contentView = canvas
@@ -348,16 +350,10 @@ final class PetWindowController: ObservableObject {
         }
     }
 
-    private func dragChanged(_ delta: CGSize) {
+    private func dragBegan() {
         guard let panel else { return }
         isDragging = true
         panel.ignoresMouseEvents = false
-        panel.setFrameOrigin(
-            CGPoint(
-                x: panel.frame.minX + delta.width,
-                y: panel.frame.minY + delta.height
-            )
-        )
     }
 
     private func dragEnded() {
