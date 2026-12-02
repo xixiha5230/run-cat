@@ -1,0 +1,26 @@
+README.md
+  s_d5651e635431ec::t_aca19da31bb8dc 117
+Sources/RunCat/Pet/PetCanvasView.swift
+  s_d5651e635431ec::t_c9eb797aa32e40 52,111,114,116,878,881,888-891,893-900,902,907,912,915,922-942,944-948
+  s_d5651e635431ec::t_6ac13e82c02620 115,882,906,911,943
+  s_d5651e635431ec::t_6a341683d06fde 901
+Sources/RunCat/Pet/PetWindowController.swift
+  s_d5651e635431ec::t_e55fd0bc1f4f1d 251
+  s_d5651e635431ec::t_4160f5d062b69b 252-253,266,353
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "bbbf63f4ee3566ee27e213f9f973033e5f8fbb99",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "xixiha5230 <31526189+xixiha5230@users.noreply.github.com>"
+    }
+  }
+}
