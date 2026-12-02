@@ -1,0 +1,26 @@
+README.md
+  s_d5651e635431ec::t_4bd50d7a73a264 81,83-86,111-112,116-118
+Resources/INSTALL.txt
+  s_d5651e635431ec::t_4bd50d7a73a264 1-12
+scripts/package_app.sh
+  s_d5651e635431ec::t_4bd50d7a73a264 9,24-25,29-30,35
+  s_d5651e635431ec::t_0627b36db83f1b 31
+.github/workflows/build-release.yml
+  s_d5651e635431ec::t_4bd50d7a73a264 145,158,170-205,212,217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "40e7aa01bc29039a03c2800106fae30044752b2a",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "xixiha5230 <31526189+xixiha5230@users.noreply.github.com>"
+    }
+  }
+}
