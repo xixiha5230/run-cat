@@ -81,7 +81,7 @@ open /Applications/RunCat.app
 推送 `v*` tag 时会自动：
 
 1. 构建 Intel + Apple Silicon 通用版
-2. 生成 ZIP / DMG / SHA256SUMS.txt，并附带 `INSTALL.txt`
+2. 生成 DMG / SHA256SUMS.txt，DMG 内附带 `INSTALL.txt`
 3. 创建或更新对应的 GitHub Release
 4. 如果配置了 Apple Developer ID 和公证凭据，再完成签名、notarization 和 stapling
 
@@ -117,7 +117,7 @@ base64 -i DeveloperIDApplication.p12 | pbcopy
   验证开发者，需要右键「打开」，或到「系统设置 → 隐私与安全性」点击「仍要打开」。
   首次放行后，后续可以直接双击打开。Release 压缩包内附有 `INSTALL.txt`。
 - **Developer ID 签名 + notarization**：可以。配置上面的 Secrets 后，Release 里的
-  ZIP / DMG 包含已公证并 stapled 的 App，Intel 和 Apple Silicon Mac 都可以正常双击运行。
+  DMG 包含已公证并 stapled 的 App，Intel 和 Apple Silicon Mac 都可以正常双击运行。
 - 公证需要付费加入 Apple Developer Program。
 
 本地也可以生成同样的通用版本：

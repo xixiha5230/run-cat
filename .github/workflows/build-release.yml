@@ -127,7 +127,7 @@ jobs:
           xcrun stapler validate build/RunCat.app
           spctl --assess --type execute --verbose=4 build/RunCat.app
 
-      - name: Package ZIP and DMG
+      - name: Package DMG
         env:
           RUNCAT_ARCH_LABEL: universal
         run: ./scripts/package_app.sh
@@ -180,7 +180,7 @@ jobs:
 
           ### 安装
 
-          1. 下载 ZIP 或 DMG。
+          1. 下载 DMG。
           2. 将 RunCat.app 拖到「应用程序」。
           EOF
           if [[ "$DISTRIBUTION" == "notarized" ]]; then
@@ -211,6 +211,12 @@ jobs:
           set -euo pipefail
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" --notes-file "$NOTES"
+            gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' |
+              while read -r asset; do
+                if [[ "$asset" == *.zip ]]; then
+                  gh release delete-asset "$GITHUB_REF_NAME" "$asset" --yes
+                fi
+              done
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else
             gh release create "$GITHUB_REF_NAME" dist/* \
