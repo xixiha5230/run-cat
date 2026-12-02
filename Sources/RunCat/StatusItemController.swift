@@ -8,9 +8,13 @@ final class StatusItemController: NSObject {
     private let preferences: Preferences
     private let statusItem: NSStatusItem
     private let popover = NSPopover()
+    private let adaBalanceStore: AdaBalanceStore?
 
     private var frames: [NSImage] = []
     private var animationView: RunnerAnimationView?
+    private var menuBarScreenAsleep = false
+    private var menuBarSessionActive = true
+    private var menuBarAppHidden = false
     private let petPreferences = PetPreferences()
     private lazy var petController = PetWindowController(
         preferences: petPreferences,
@@ -23,6 +27,9 @@ final class StatusItemController: NSObject {
         self.monitor = monitor
         self.preferences = preferences
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        self.adaBalanceStore = AdaBalanceConfigurationLoader.load().map {
+            AdaBalanceStore(configuration: $0)
+        }
         super.init()
 
         configureStatusItem()
@@ -30,6 +37,7 @@ final class StatusItemController: NSObject {
         bind()
         monitor.start(interval: preferences.refreshInterval)
         configurePopover()
+        adaBalanceStore?.start()
         petController.start()
 
         if let demo = ProcessInfo.processInfo.environment["RUNCAT_PET_DEMO"] {
@@ -150,6 +158,62 @@ final class StatusItemController: NSObject {
         NotificationCenter.default.publisher(for: .customFramesDidChange)
             .sink { [weak self] _ in self?.rebuildFrames() }
             .store(in: &cancellables)
+
+        adaBalanceStore?.$balance
+            .sink { [weak self] _ in
+                guard let self, self.popover.isShown else { return }
+                self.refreshPopover()
+            }
+            .store(in: &cancellables)
+
+        adaBalanceStore?.$lastError
+            .sink { [weak self] _ in
+                guard let self, self.popover.isShown else { return }
+                self.refreshPopover()
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: NSApplication.didHideNotification)
+            .sink { [weak self] _ in
+                self?.menuBarAppHidden = true
+                self?.updateMenuBarAnimationPause()
+            }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: NSApplication.didUnhideNotification)
+            .sink { [weak self] _ in
+                self?.menuBarAppHidden = false
+                self?.updateMenuBarAnimationPause()
+            }
+            .store(in: &cancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidSleepNotification)
+            .sink { [weak self] _ in
+                self?.menuBarScreenAsleep = true
+                self?.updateMenuBarAnimationPause()
+            }
+            .store(in: &cancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)
+            .sink { [weak self] _ in
+                self?.menuBarScreenAsleep = false
+                self?.updateMenuBarAnimationPause()
+            }
+            .store(in: &cancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidResignActiveNotification)
+            .sink { [weak self] _ in
+                self?.menuBarSessionActive = false
+                self?.updateMenuBarAnimationPause()
+            }
+            .store(in: &cancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidBecomeActiveNotification)
+            .sink { [weak self] _ in
+                self?.menuBarSessionActive = true
+                self?.updateMenuBarAnimationPause()
+            }
+            .store(in: &cancellables)
+    }
+
+    private func updateMenuBarAnimationPause() {
+        let paused = menuBarScreenAsleep || !menuBarSessionActive || menuBarAppHidden
+        animationView?.setPaused(paused)
     }
 
     /// 菜单栏 22pt 高，猫猫可见高度取 18pt（上下各留 2pt）。
@@ -245,23 +309,33 @@ final class StatusItemController: NSObject {
     }
 
     private func makePopoverView(snapshot: SystemSnapshot? = nil) -> PopoverView {
-        PopoverView(snapshot: snapshot ?? monitor.snapshot, actions: makeActions())
+        PopoverView(
+            snapshot: snapshot ?? monitor.snapshot,
+            adaBalance: adaBalanceStore?.balance,
+            adaBalanceEnabled: adaBalanceStore != nil,
+            adaBalanceStatus: adaBalanceStore?.statusText,
+            actions: makeActions()
+        )
     }
 
     private func refreshPopover(snapshot: SystemSnapshot? = nil) {
         guard let host = popover.contentViewController as? NSHostingController<PopoverView> else { return }
         host.rootView = makePopoverView(snapshot: snapshot)
-        updatePopoverWidth(using: host)
+        updatePopoverSize(using: host)
     }
 
-    /// 弹窗宽度跟随左侧统计内容自动收放，避免固定宽度留下大片空白。
+    /// 弹窗跟随左侧统计内容自动收放，避免固定尺寸留下空白。
     /// 只在变化超过 2pt 时调整，防止百分比个位数变化导致弹窗抖动。
-    private func updatePopoverWidth(using host: NSHostingController<PopoverView>) {
-        let fitting = host.view.fittingSize.width
-        guard fitting > 200 else { return }
-        let width = fitting.rounded(.up)
-        guard abs(width - popover.contentSize.width) > 2 else { return }
-        popover.contentSize = NSSize(width: width, height: popover.contentSize.height)
+    private func updatePopoverSize(using host: NSHostingController<PopoverView>) {
+        let fitting = host.view.fittingSize
+        guard fitting.width > 200, fitting.height > 100 else { return }
+        let width = fitting.width.rounded(.up)
+        let height = fitting.height.rounded(.up)
+        guard abs(width - popover.contentSize.width) > 2
+            || abs(height - popover.contentSize.height) > 2 else {
+            return
+        }
+        popover.contentSize = NSSize(width: width, height: height)
     }
 
     private func makeActions() -> PopoverActions {
@@ -354,6 +428,7 @@ final class StatusItemController: NSObject {
         }
         guard let button = statusItem.button else { return }
         monitor.persistHistory()
+        adaBalanceStore?.refreshIfNeeded()
         refreshPopover()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
@@ -562,7 +637,7 @@ final class StatusItemController: NSObject {
         let windowFrame = popover.contentViewController?.view.window?.frame ?? .zero
         let animating = animationView.map { !$0.isHidden } ?? false
         let fps = 1.0 / max(frameInterval(), 0.001)
-        return "frames=\(frames.count) fps=\(String(format: "%.1f", fps)) speed=\(String(format: "%.2f", preferences.speedMultiplier)) interval=\(String(format: "%.3f", frameInterval())) mode=\(preferences.speedMode.rawValue) button=\(button != nil) image=\(button?.image != nil) title=\"\(button?.title ?? "")\" anim=\(animating) popover=\(popover.isShown) size=\(Int(popover.contentSize.width))x\(Int(popover.contentSize.height)) window=\(Int(windowFrame.width))x\(Int(windowFrame.height)) pet=[\(petController.diagnosticSummary)]"
+        return "frames=\(frames.count) fps=\(String(format: "%.1f", fps)) speed=\(String(format: "%.2f", preferences.speedMultiplier)) interval=\(String(format: "%.3f", frameInterval())) mode=\(preferences.speedMode.rawValue) button=\(button != nil) image=\(button?.image != nil) title=\"\(button?.title ?? "")\" anim=\(animating) popover=\(popover.isShown) size=\(Int(popover.contentSize.width))x\(Int(popover.contentSize.height)) window=\(Int(windowFrame.width))x\(Int(windowFrame.height)) pet=[\(petController.diagnosticSummary)] ada=[\(adaBalanceStore?.diagnosticSummary ?? "off")]"
     }
 
     /// 开发期：把真实 NSPopover 的内部渲染结果保存为 PNG，用于校验边距与裁切。

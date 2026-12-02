@@ -36,6 +36,13 @@ final class PetCanvasView: NSView {
             refreshScaleDependentContent()
         }
     }
+    var animationFPS: Double = 60 {
+        didSet {
+            guard abs(animationFPS - oldValue) >= 0.5 else { return }
+            RunCatAnimationRate.petFPS = Float(min(max(animationFPS, 15), 120))
+            scheduleAnimationReinstall()
+        }
+    }
     var sleeping = false {
         didSet {
             guard sleeping != oldValue else { return }
@@ -58,12 +65,7 @@ final class PetCanvasView: NSView {
     private let stageLayer = CALayer()
 
     private let bubbleLayer = CALayer()
-    private let bubbleShadow = CALayer()
-    private let bubbleBody = CALayer()
-    private let bubbleText = CALayer()
-    private let tailLayer = CALayer()
-    private let tailBorderRight = CALayer()
-    private let tailBorderBottom = CALayer()
+    private let bubbleArt = CALayer()
 
     private let petRoot = CALayer()
     private let ringLayer = CAShapeLayer()
@@ -75,7 +77,6 @@ final class PetCanvasView: NSView {
     private let flowerContainer = CALayer()
     private let sweatContainer = CALayer()
     private let badgeLayer = CALayer()
-    private let badgeGlyph = CALayer()
     private let zzzContainer = CALayer()
 
     private var flowers: [(layer: CALayer, animation: CSSAnimation)] = []
@@ -93,7 +94,7 @@ final class PetCanvasView: NSView {
 
     /// 记录当前挂着的 CSS 动画名，名字不变就不重启（与浏览器行为一致）。
     private var imageAnimation = ""
-    private var sleepImageAnimation = ""
+    private var imageAnimationLayer: PetImageLayer?
     private var wrapAnimation = ""
     private var ringActive = false
     private var sweatActive = false
@@ -106,6 +107,8 @@ final class PetCanvasView: NSView {
     private var bubbleCache: [String: BubbleRender] = [:]
     private var dotsTimer: Timer?
     private var dotsStep = 0
+    private var animationsPaused = false
+    private var fpsApplyWorkItem: DispatchWorkItem?
 
     private var trackingArea: NSTrackingArea?
     private var mouseDownEvent: NSEvent?
@@ -141,6 +144,7 @@ final class PetCanvasView: NSView {
     }
 
     func apply(view next: PetViewState) {
+        guard next != view else { return }
         let previous = view
         view = next
         // App.tsx：同状态下文本变化（新的完成/新的确认）时重启 #pet-wrap 的动画
@@ -162,6 +166,52 @@ final class PetCanvasView: NSView {
         }
         happyWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.4, execute: work)
+    }
+
+    /// 息屏、隐藏或完全被遮挡时冻结整棵图层树；恢复时从当前进度继续。
+    func setAnimationsPaused(_ paused: Bool) {
+        guard paused != animationsPaused else { return }
+        animationsPaused = paused
+        if paused {
+            dotsTimer?.invalidate()
+            dotsTimer = nil
+            removeAnimationsForSettle()
+        } else {
+            render()
+        }
+    }
+
+    /// 滑动条拖动时合并重装，避免每个像素都重建整棵动画树。
+    private func scheduleAnimationReinstall() {
+        fpsApplyWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.removeAnimationsForSettle()
+            self.render()
+        }
+        fpsApplyWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+    }
+
+    var animationDiagnostics: String {
+        let imageAnimations = [normalImage, doneImage, sleepImage]
+            .map { $0.animationKeys()?.count ?? 0 }
+            .map(String.init)
+            .joined(separator: "/")
+        let active = [normalImage, doneImage, sleepImage]
+            .compactMap { $0.animation(forKey: "css") }
+            .first
+        let caFPS = active?.preferredFrameRateRange.preferred.map { Int($0.rounded()) } ?? -1
+        return "mode=\(String(describing: mode)) paused=\(animationsPaused) fps=\(Int(animationFPS.rounded())) caFPS=\(caFPS) stageSpeed=\(Int(stageLayer.speed)) imageAnims=\(imageAnimations) layers=\(Self.layerCount(stageLayer)) anims=\(Self.animationCount(stageLayer))"
+    }
+
+    private static func layerCount(_ layer: CALayer) -> Int {
+        1 + (layer.sublayers ?? []).reduce(0) { $0 + layerCount($1) }
+    }
+
+    private static func animationCount(_ layer: CALayer) -> Int {
+        (layer.animationKeys()?.count ?? 0)
+            + (layer.sublayers ?? []).reduce(0) { $0 + animationCount($1) }
     }
 
     // MARK: - Build
@@ -189,29 +239,9 @@ final class PetCanvasView: NSView {
         bubbleLayer.allowsGroupOpacity = true
         bubbleLayer.opacity = 0
         bubbleLayer.transform = CATransform3DMakeScale(0.6, 0.6, 1)
+        bubbleArt.contentsGravity = .resize
+        bubbleLayer.addSublayer(bubbleArt)
         stageLayer.addSublayer(bubbleLayer)
-
-        // box-shadow: 0 4px 14px rgba(0,0,0,.18)
-        bubbleShadow.shadowColor = NSColor.black.cgColor
-        bubbleShadow.shadowOpacity = 0.18
-        bubbleShadow.shadowRadius = 7
-        bubbleShadow.shadowOffset = CGSize(width: 0, height: -4)
-        bubbleLayer.addSublayer(bubbleShadow)
-
-        bubbleBody.cornerRadius = 14
-        bubbleBody.cornerCurve = .circular
-        bubbleBody.borderWidth = 2
-        bubbleLayer.addSublayer(bubbleBody)
-        bubbleLayer.addSublayer(bubbleText)
-
-        // ::after —— 12×12 内容 + 右/下 2px 边框，旋转 45°
-        tailLayer.bounds = CGRect(x: 0, y: 0, width: 14, height: 14)
-        tailLayer.transform = CATransform3DMakeRotation(-.pi / 4, 0, 0, 1)
-        tailBorderRight.frame = CGRect(x: 12, y: 0, width: 2, height: 14)
-        tailBorderBottom.frame = CGRect(x: 0, y: 0, width: 14, height: 2)
-        tailLayer.addSublayer(tailBorderRight)
-        tailLayer.addSublayer(tailBorderBottom)
-        bubbleLayer.addSublayer(tailLayer)
     }
 
     private func buildPet() {
@@ -243,6 +273,7 @@ final class PetCanvasView: NSView {
         groundShadow.locations = [0, 0.99]
         groundShadow.startPoint = CGPoint(x: 0.5, y: 0.5)
         groundShadow.endPoint = CGPoint(x: 1, y: 1)
+        groundShadow.shouldRasterize = true
         petRoot.addSublayer(groundShadow)
         layoutGroundShadow(sleep: false)
 
@@ -280,9 +311,8 @@ final class PetCanvasView: NSView {
         badgeLayer.shadowRadius = 3
         badgeLayer.shadowOffset = CGSize(width: 0, height: -2)
         badgeLayer.shadowPath = CGPath(ellipseIn: badgeLayer.bounds, transform: nil)
+        badgeLayer.shouldRasterize = true
         badgeLayer.transform = CATransform3DMakeScale(0.0001, 0.0001, 1)
-        badgeGlyph.frame = badgeLayer.bounds
-        badgeLayer.addSublayer(badgeGlyph)
         petRoot.addSublayer(badgeLayer)
 
         // body.sleep.has-sleep #zzz：top -34px、left 122px、60×70
@@ -302,16 +332,14 @@ final class PetCanvasView: NSView {
             (14, 0x8FD18F, 2.0, 12, -150, 120 + 12 - 14, 57.6)
         ]
         for (size, color, delay, dx, rotation, left, top) in specs {
+            let pad: CGFloat = 3
             let layer = CALayer()
-            layer.bounds = CGRect(x: 0, y: 0, width: size, height: size)
+            layer.bounds = CGRect(x: 0, y: 0, width: size + pad * 2, height: size + pad * 2)
             layer.position = CGPoint(x: left + size / 2, y: Metrics.pet - top - size / 2)
             layer.opacity = 0
-            let pad: CGFloat = 3
-            let art = CALayer()
-            art.frame = layer.bounds.insetBy(dx: -pad, dy: -pad)
-            art.contents = Self.flowerImage(size: size, pad: pad, color: color)
-            art.contentsScale = Self.artScale
-            layer.addSublayer(art)
+            layer.contents = Self.flowerImage(size: size, pad: pad, color: color)
+            layer.contentsScale = Self.artScale
+            layer.contentsGravity = .resize
             flowerContainer.addSublayer(layer)
             let animation = CSSAnimation(
                 name: "bloom",
@@ -333,18 +361,21 @@ final class PetCanvasView: NSView {
         ]
         for (width, dx, delay, left, top) in specs {
             let height = width * 1.8
+            let pad: CGFloat = 3
+            let paddedWidth = width + pad * 2
+            let paddedHeight = height + pad * 2
             let layer = CALayer()
             // transform-origin: 50% 0
-            layer.anchorPoint = CGPoint(x: 0.5, y: 1)
-            layer.bounds = CGRect(x: 0, y: 0, width: width, height: height)
+            layer.anchorPoint = CGPoint(
+                x: (pad + width / 2) / paddedWidth,
+                y: (pad + height) / paddedHeight
+            )
+            layer.bounds = CGRect(x: 0, y: 0, width: paddedWidth, height: paddedHeight)
             layer.position = CGPoint(x: left + width / 2, y: Metrics.pet - top)
             layer.opacity = 0
-            let pad: CGFloat = 3
-            let art = CALayer()
-            art.frame = layer.bounds.insetBy(dx: -pad, dy: -pad)
-            art.contents = Self.dropImage(width: width, pad: pad)
-            art.contentsScale = Self.artScale
-            layer.addSublayer(art)
+            layer.contents = Self.dropImage(width: width, pad: pad)
+            layer.contentsScale = Self.artScale
+            layer.contentsGravity = .resize
             sweatContainer.addSublayer(layer)
             let animation = CSSAnimation(
                 name: "sweat",
@@ -390,19 +421,17 @@ final class PetCanvasView: NSView {
             let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
             let height = ceil(font.ascender - font.descender + font.leading)
             let box = CGSize(width: ceil(width), height: height)
+            let pad: CGFloat = 8
             disableActions {
-                zee.layer.bounds = CGRect(origin: .zero, size: box)
+                zee.layer.bounds = CGRect(
+                    origin: .zero,
+                    size: CGSize(width: box.width + pad * 2, height: box.height + pad * 2)
+                )
                 // left: 4px; bottom: 0；transform-origin 默认居中
                 zee.layer.position = CGPoint(x: 4 + box.width / 2, y: box.height / 2)
-                let pad: CGFloat = 8
-                let art = zee.layer.sublayers?.first ?? {
-                    let art = CALayer()
-                    zee.layer.addSublayer(art)
-                    return art
-                }()
-                art.frame = zee.layer.bounds.insetBy(dx: -pad, dy: -pad)
-                art.contentsScale = pixelScale
-                art.contents = Self.zeeImage(
+                zee.layer.contentsScale = pixelScale
+                zee.layer.contentsGravity = .resize
+                zee.layer.contents = Self.zeeImage(
                     letter: zee.letter,
                     font: font,
                     color: zee.color,
@@ -428,8 +457,17 @@ final class PetCanvasView: NSView {
         disableActions {
             stageLayer.position = CGPoint(x: bounds.midX, y: 0)
             stageLayer.transform = CATransform3DMakeScale(scale, scale, 1)
+            updateRasterizationScales()
         }
         updateTrackingAreas()
+    }
+
+    private func updateRasterizationScales() {
+        let screenScale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        let rasterScale = screenScale / max(scale, 0.1)
+        bubbleLayer.rasterizationScale = rasterScale
+        badgeLayer.rasterizationScale = rasterScale
+        groundShadow.rasterizationScale = rasterScale
     }
 
     private func layoutGroundShadow(sleep: Bool) {
@@ -476,6 +514,32 @@ final class PetCanvasView: NSView {
         updateBadge()
         updateBubble()
         rendered = true
+        if animationsPaused {
+            removeAnimationsForSettle()
+        }
+    }
+
+    /// 移除所有持续动画，图层回到静态模型值；恢复时由 render() 重新安装。
+    private func removeAnimationsForSettle() {
+        for layer in [petWrap, normalImage, doneImage, sleepImage, ringLayer, badgeLayer] {
+            layer.removeAnimation(forKey: "css")
+        }
+        for flower in flowers {
+            flower.layer.removeAnimation(forKey: "css")
+        }
+        for drop in drops {
+            drop.layer.removeAnimation(forKey: "css")
+        }
+        for zee in zees {
+            zee.layer.removeAnimation(forKey: "css")
+        }
+        imageAnimation = ""
+        imageAnimationLayer = nil
+        wrapAnimation = ""
+        ringActive = false
+        sweatActive = false
+        flowersActive = false
+        zzzActive = false
     }
 
     private func updateImages(previous: Mode) {
@@ -492,23 +556,29 @@ final class PetCanvasView: NSView {
     }
 
     private func updateImageAnimations() {
+        let visibleLayer: PetImageLayer
         let name: String
         switch mode {
-        case .busy: name = "tilt"
-        case .done: name = "sway"
-        default: name = "breathe"
+        case .busy:
+            visibleLayer = normalImage
+            name = "tilt"
+        case .done:
+            visibleLayer = doneImage
+            name = "sway"
+        case .sleep:
+            visibleLayer = sleepImage
+            name = "sleep-breathe"
+        case .idle, .attention:
+            visibleLayer = normalImage
+            name = "breathe"
         }
-        if name != imageAnimation {
-            imageAnimation = name
-            for layer in [normalImage, doneImage] {
-                imageCSSAnimation(name).install(on: layer, key: "css")
-            }
+        guard name != imageAnimation || imageAnimationLayer !== visibleLayer else { return }
+        imageAnimation = name
+        imageAnimationLayer = visibleLayer
+        for layer in [normalImage, doneImage, sleepImage] where layer !== visibleLayer {
+            layer.removeAnimation(forKey: "css")
         }
-        let sleepName = mode == .sleep ? "sleep-breathe" : name
-        if sleepName != sleepImageAnimation {
-            sleepImageAnimation = sleepName
-            imageCSSAnimation(sleepName).install(on: sleepImage, key: "css")
-        }
+        imageCSSAnimation(name).install(on: visibleLayer, key: "css")
     }
 
     private func imageCSSAnimation(_ name: String) -> CSSAnimation {
@@ -647,8 +717,9 @@ final class PetCanvasView: NSView {
             CTLineDraw(line, context)
         }
         disableActions {
-            badgeGlyph.contentsScale = pixelScale
-            badgeGlyph.contents = image
+            badgeLayer.contentsScale = pixelScale
+            badgeLayer.contentsGravity = .resize
+            badgeLayer.contents = image
         }
     }
 
@@ -656,14 +727,12 @@ final class PetCanvasView: NSView {
 
     private struct BubbleRender {
         var image: CGImage?
-        var contentSize: CGSize
         var size: CGSize
-        var padding: NSEdgeInsets
     }
 
     private func updateBubble(force: Bool = false) {
         updateDotsTimer()
-        let hidden = transientText == nil && view.text.isEmpty
+        let hidden = sleeping || (transientText == nil && view.text.isEmpty)
         if hidden {
             if bubbleShown || force {
                 bubbleShown = false
@@ -698,40 +767,29 @@ final class PetCanvasView: NSView {
     }
 
     private func layoutBubble(_ render: BubbleRender) {
-        let style: (background: NSColor, border: NSColor)
-        switch mode {
-        case .attention: style = (color(0xFFF5F5), Palette.red)
-        case .done: style = (.white, Palette.green)
-        case .busy: style = (.white, color(0xE6E8EB))
-        case .idle, .sleep: style = (.white, color(0xD9DDE3))
-        }
         let size = render.size
-        let rect = CGRect(origin: .zero, size: size)
+        let pad = Self.bubbleArtPadding
         disableActions {
-            bubbleLayer.bounds = rect
-            bubbleShadow.frame = rect
-            bubbleShadow.shadowPath = CGPath(
-                roundedRect: rect,
-                cornerWidth: 14,
-                cornerHeight: 14,
-                transform: nil
+            bubbleLayer.bounds = CGRect(origin: .zero, size: size)
+            bubbleArt.frame = CGRect(
+                x: -pad,
+                y: -pad,
+                width: size.width + pad * 2,
+                height: size.height + pad * 2
             )
-            bubbleBody.frame = rect
-            bubbleBody.backgroundColor = style.background.cgColor
-            bubbleBody.borderColor = style.border.cgColor
-            bubbleText.frame = CGRect(
-                x: 2 + render.padding.left,
-                y: 2 + render.padding.bottom,
-                width: render.contentSize.width,
-                height: render.contentSize.height
-            )
-            bubbleText.contentsScale = textPixelScale
-            bubbleText.contents = render.image
-            // ::after 的中心在气泡外框底边上方 1px
-            tailLayer.position = CGPoint(x: size.width / 2, y: 1)
-            tailLayer.backgroundColor = style.background.cgColor
-            tailBorderRight.backgroundColor = style.border.cgColor
-            tailBorderBottom.backgroundColor = style.border.cgColor
+            bubbleArt.contentsScale = textPixelScale
+            bubbleArt.contents = render.image
+        }
+    }
+
+    private static let bubbleArtPadding: CGFloat = 20
+
+    private func bubbleStyle(for mode: Mode) -> (background: NSColor, border: NSColor) {
+        switch mode {
+        case .attention: return (color(0xFFF5F5), Palette.red)
+        case .done: return (.white, Palette.green)
+        case .busy: return (.white, color(0xE6E8EB))
+        case .idle, .sleep: return (.white, color(0xD9DDE3))
         }
     }
 
@@ -788,7 +846,7 @@ final class PetCanvasView: NSView {
             ? NSEdgeInsets(top: 4, left: 10, bottom: 5, right: 10)
             : NSEdgeInsets(top: 7, left: 12, bottom: 8, right: 12)
         let contentSize = CGSize(width: max(contentWidth, 1), height: max(contentHeight, 1))
-        let image = Self.drawImage(size: contentSize, scale: textPixelScale) { context in
+        let textImage = Self.drawImage(size: contentSize, scale: textPixelScale) { context in
             // CSS 半行距：基线 = 行顶 + (line-height - (ascent+descent))/2 + ascent
             let natural = font.ascender - font.descender
             for (index, line) in lines.enumerated() {
@@ -811,13 +869,88 @@ final class PetCanvasView: NSView {
             width: contentSize.width + padding.left + padding.right + 4,
             height: contentSize.height + padding.top + padding.bottom + 4
         )
-        return BubbleRender(image: image, contentSize: contentSize, size: size, padding: padding)
+        let style = bubbleStyle(for: mode)
+        let pad = Self.bubbleArtPadding
+        let bodyRect = CGRect(x: pad, y: pad, width: size.width, height: size.height)
+        let artImage = Self.drawImage(
+            size: CGSize(width: size.width + pad * 2, height: size.height + pad * 2),
+            scale: textPixelScale
+        ) { context in
+            // box-shadow: 0 4px 14px rgba(0,0,0,.18)
+            Self.withShadow(
+                context,
+                dy: 4,
+                blur: 14,
+                color: NSColor.black.withAlphaComponent(0.18),
+                scale: textPixelScale
+            ) {
+                context.addPath(CGPath(
+                    roundedRect: bodyRect,
+                    cornerWidth: 14,
+                    cornerHeight: 14,
+                    transform: nil
+                ))
+                context.setFillColor(NSColor.white.cgColor)
+                context.fillPath()
+            }
+
+            let bodyPath = CGPath(
+                roundedRect: bodyRect.insetBy(dx: 1, dy: 1),
+                cornerWidth: 13,
+                cornerHeight: 13,
+                transform: nil
+            )
+            context.addPath(bodyPath)
+            context.setFillColor(style.background.cgColor)
+            context.fillPath()
+            context.addPath(bodyPath)
+            context.setStrokeColor(style.border.cgColor)
+            context.setLineWidth(2)
+            context.strokePath()
+
+            // ::after —— 14×14 菱形，只画下半圈边框
+            let tailCenter = CGPoint(x: pad + size.width / 2, y: pad + 1)
+            let tail = CGMutablePath()
+            tail.move(to: CGPoint(x: tailCenter.x, y: tailCenter.y - 7))
+            tail.addLine(to: CGPoint(x: tailCenter.x + 7, y: tailCenter.y))
+            tail.addLine(to: CGPoint(x: tailCenter.x, y: tailCenter.y + 7))
+            tail.addLine(to: CGPoint(x: tailCenter.x - 7, y: tailCenter.y))
+            tail.closeSubpath()
+            context.addPath(tail)
+            context.setFillColor(style.background.cgColor)
+            context.fillPath()
+
+            context.setStrokeColor(style.border.cgColor)
+            context.setLineWidth(2)
+            context.move(to: CGPoint(x: tailCenter.x - 7, y: tailCenter.y))
+            context.addLine(to: CGPoint(x: tailCenter.x, y: tailCenter.y + 7))
+            context.addLine(to: CGPoint(x: tailCenter.x + 7, y: tailCenter.y))
+            context.strokePath()
+
+            if let textImage {
+                context.draw(
+                    textImage,
+                    in: CGRect(
+                        x: pad + 2 + padding.left,
+                        y: pad + 2 + padding.bottom,
+                        width: contentSize.width,
+                        height: contentSize.height
+                    )
+                )
+            }
+        }
+        return BubbleRender(image: artImage, size: size)
     }
 
     /// `.dots::after { animation: dots 1.2s steps(4) }`：每 0.3s 换一次点数。
     /// 4 种宽度的气泡位图都缓存着，计时器只换图层内容。
     private func updateDotsTimer() {
-        let needsDots = transientText == nil && view.state == .busy && !view.text.isEmpty
+        guard !animationsPaused else {
+            dotsTimer?.invalidate()
+            dotsTimer = nil
+            return
+        }
+        let needsDots = !sleeping && transientText == nil && view.state == .busy && !view.text.isEmpty
         guard needsDots else {
             dotsTimer?.invalidate()
             dotsTimer = nil
@@ -969,6 +1102,7 @@ final class PetCanvasView: NSView {
         animation.toValue = value
         animation.duration = duration
         animation.timingFunction = timing
+        animation.preferredFrameRateRange = RunCatAnimationRate.pet
         layer.add(animation, forKey: "transition.\(keyPath)")
     }
 
@@ -1211,6 +1345,7 @@ private final class PetImageLayer: CALayer {
             animation.toValue = end
             animation.duration = duration
             animation.timingFunction = CSSTiming.ease
+            animation.preferredFrameRateRange = RunCatAnimationRate.pet
             layer.add(animation, forKey: "hover")
         }
     }

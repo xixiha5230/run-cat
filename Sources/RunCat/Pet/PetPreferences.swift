@@ -8,6 +8,7 @@ final class PetPreferences: ObservableObject {
         static let scale = "petScale"
         static let sleepAfter = "petSleepAfterSeconds"
         static let muted = "petMuted"
+        static let animationFPS = "petAnimationFPS"
         static let x = "petX"
         static let y = "petY"
     }
@@ -30,6 +31,10 @@ final class PetPreferences: ObservableObject {
         didSet { defaults.set(muted, forKey: Keys.muted) }
     }
 
+    @Published var animationFPS: Double {
+        didSet { defaults.set(animationFPS, forKey: Keys.animationFPS) }
+    }
+
     @Published var x: Double?
     @Published var y: Double?
 
@@ -44,6 +49,7 @@ final class PetPreferences: ObservableObject {
             defaults.object(forKey: Keys.sleepAfter) as? Double ?? imported.sleepAfterSeconds
         )
         muted = defaults.object(forKey: Keys.muted) as? Bool ?? imported.muted
+        animationFPS = Self.clampFPS(defaults.object(forKey: Keys.animationFPS) as? Double ?? 60)
         x = defaults.object(forKey: Keys.x) as? Double ?? imported.x
         y = defaults.object(forKey: Keys.y) as? Double ?? imported.y
 
@@ -55,6 +61,9 @@ final class PetPreferences: ObservableObject {
         }
         if defaults.object(forKey: Keys.muted) == nil {
             defaults.set(muted, forKey: Keys.muted)
+        }
+        if defaults.object(forKey: Keys.animationFPS) == nil {
+            defaults.set(animationFPS, forKey: Keys.animationFPS)
         }
         if let x { defaults.set(x, forKey: Keys.x) }
         if let y { defaults.set(y, forKey: Keys.y) }
@@ -69,6 +78,10 @@ final class PetPreferences: ObservableObject {
 
     static func clampScale(_ value: Double) -> Double {
         min(max(value, 0.2), 2.0)
+    }
+
+    static func clampFPS(_ value: Double) -> Double {
+        min(max(value, 15), 120)
     }
 
     private struct ImportedConfig {

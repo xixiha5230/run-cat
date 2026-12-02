@@ -19,6 +19,19 @@ enum CSSTiming {
     static let badgePop = CAMediaTimingFunction(controlPoints: 0.3, 1.6, 0.5, 1)
 }
 
+enum RunCatAnimationRate {
+    static var petFPS: Float = 60
+
+    /// 桌宠动画保留原有动作；帧率由设置页控制。
+    static var pet: CAFrameRateRange {
+        let fps = min(max(petFPS, 15), 120)
+        return CAFrameRateRange(minimum: 15, maximum: 120, preferred: fps)
+    }
+
+    /// 菜单栏猫本身只有十几帧，不需要 60/120Hz 合成。
+    static let menuBar = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 15)
+}
+
 /// CSS `translate(x, y) rotate(r) scale(sx, sy)`，单位 px / deg。
 struct CSSTransform {
     var x: CGFloat = 0
@@ -84,6 +97,7 @@ struct CSSAnimation {
 
         let group = CAAnimationGroup()
         group.animations = tracks
+        group.preferredFrameRateRange = RunCatAnimationRate.pet
         group.duration = duration
         group.repeatCount = iterations
         if delay > 0 {

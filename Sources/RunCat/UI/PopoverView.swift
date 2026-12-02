@@ -16,6 +16,9 @@ struct PopoverActions {
 
 struct PopoverView: View {
     var snapshot: SystemSnapshot
+    var adaBalance: AdaBalanceSnapshot? = nil
+    var adaBalanceEnabled: Bool = false
+    var adaBalanceStatus: String? = nil
     var actions: PopoverActions = .noop
     var previewMode: Bool = false
 
@@ -23,9 +26,14 @@ struct PopoverView: View {
 
     var body: some View {
         // 不锁死宽度：左侧统计卡片按文案自适应，控制器读取 fittingSize 同步 NSPopover 尺寸。
-        HStack(alignment: .top, spacing: 8) {
-            statsCard
-            actionColumn
+        VStack(spacing: 6) {
+            HStack(alignment: .top, spacing: 8) {
+                statsCard
+                actionColumn
+            }
+            if adaBalanceEnabled {
+                adaFooter
+            }
         }
         .padding(8)
         .background(PopoverBackground())
@@ -55,6 +63,29 @@ struct PopoverView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Palette.stroke(colorScheme), lineWidth: 1)
         )
+    }
+
+    /// 隐藏余额入口：贴底一行，横跨左右两列，不占左侧统计项。
+    private var adaFooter: some View {
+        VStack(spacing: 4) {
+            Rectangle()
+                .fill(Palette.stroke(colorScheme))
+                .frame(height: 1)
+
+            HStack(spacing: 5) {
+                Image(systemName: "creditcard")
+                    .font(.system(size: 10, weight: .regular))
+                Text(verbatim: adaBalance?.footerText ?? "ADA  \(adaBalanceStatus ?? "同步中…")")
+                    .font(.system(size: 9.5, weight: .medium))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .minimumScaleFactor(0.86)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 2)
+        }
+        .help(adaBalance?.footerHelp ?? "Ada 余额")
     }
 
     private var separator: some View {

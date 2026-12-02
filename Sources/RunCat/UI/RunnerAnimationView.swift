@@ -10,6 +10,8 @@ final class RunnerAnimationView: NSView {
     private let contentLayer = CALayer()
     private let maskLayer = CALayer()
     private let keyframe = CAKeyframeAnimation(keyPath: "contents")
+    private let isStatic = ProcessInfo.processInfo.environment["RUNCAT_MENUBAR_STATIC"] == "1"
+    private var isPaused = false
     private var frameCount = 0
     private var interval: TimeInterval = 0.1
 
@@ -29,6 +31,7 @@ final class RunnerAnimationView: NSView {
         keyframe.repeatCount = .infinity
         keyframe.isRemovedOnCompletion = false
         keyframe.duration = 1
+        keyframe.preferredFrameRateRange = RunCatAnimationRate.menuBar
         updateTint()
     }
 
@@ -67,6 +70,14 @@ final class RunnerAnimationView: NSView {
 
         contentLayer.isHidden = false
         frameCount = images.count
+        if isStatic {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            maskLayer.removeAnimation(forKey: "runner")
+            maskLayer.contents = images.first
+            CATransaction.commit()
+            return
+        }
         keyframe.values = images
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -83,8 +94,18 @@ final class RunnerAnimationView: NSView {
         applySpeed()
     }
 
+    func setPaused(_ paused: Bool) {
+        guard paused != isPaused else { return }
+        isPaused = paused
+        if paused {
+            maskLayer.speed = 0
+        } else {
+            applySpeed()
+        }
+    }
+
     private func applySpeed() {
-        guard frameCount > 0 else { return }
+        guard frameCount > 0, !isStatic, !isPaused else { return }
         // keyframe 的基准周期是 1 秒，用 layer.speed 平滑改变播放速度，
         // 不重新添加动画，因此不会每秒跳回第一帧。
         let cycle = max(Double(frameCount) * interval, 0.001)

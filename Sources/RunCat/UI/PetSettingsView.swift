@@ -30,8 +30,22 @@ struct PetSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("动画帧率")
+                        Slider(value: $preferences.animationFPS, in: 15...120, step: 1)
+                        Text("\(Int(preferences.animationFPS.rounded())) fps")
+                            .monospacedDigit()
+                            .frame(width: 48, alignment: .trailing)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("越高越顺滑，WindowServer 合成开销越高；默认 60 fps。")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                }
+
                 HStack {
-                    Picker("空闲后睡觉", selection: $preferences.sleepAfterSeconds) {
+                    Picker("无活动后睡觉", selection: $preferences.sleepAfterSeconds) {
                         Text("从不").tag(0.0)
                         Text("1 分钟").tag(60.0)
                         Text("5 分钟").tag(300.0)
@@ -43,6 +57,9 @@ struct PetSettingsView: View {
                     Toggle("静音提醒", isOn: $preferences.muted)
                         .toggleStyle(.checkbox)
                 }
+                Text("空闲或任务完成后计时；干活中、等你确认时不会进入睡眠。")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
 
                 HStack(spacing: 10) {
                     Button("回到右下角") { controller.placeNearPointer() }

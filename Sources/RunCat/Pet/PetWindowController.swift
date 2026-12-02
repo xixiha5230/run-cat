@@ -35,6 +35,9 @@ final class PetWindowController: ObservableObject {
     private var demoView: PetViewState?
     private var demoSleeping = false
     private var demoResetWorkItem: DispatchWorkItem?
+    private var sessionActive = true
+    private var screensAwake = true
+    private var appHidden = false
     private var isDragging = false
     private var patWorkItem: DispatchWorkItem?
     private static let demoDuration: TimeInterval = 10
@@ -113,7 +116,7 @@ final class PetWindowController: ObservableObject {
         let view = effectiveView
         let text = view.text.replacingOccurrences(of: " ", with: "_")
         let frame = panel?.frame ?? .zero
-        return "state=\(view.state.rawValue) sessions=\(store.sessionCount) sleeping=\(effectiveSleeping) catPet=\(catPetRunning) scale=\(preferences.scale) canvasScale=\(canvas?.scale ?? -1) panel=\(Int(frame.width))x\(Int(frame.height)) text=\(text)"
+        return "state=\(view.state.rawValue) sessions=\(store.sessionCount) sleeping=\(effectiveSleeping) catPet=\(catPetRunning) scale=\(preferences.scale) canvasScale=\(canvas?.scale ?? -1) panel=\(Int(frame.width))x\(Int(frame.height)) text=\(text) anim=[\(canvas?.animationDiagnostics ?? "off")]"
     }
 
     func capturePet(to path: String) {
@@ -179,6 +182,13 @@ final class PetWindowController: ObservableObject {
             }
             .store(in: &cancellables)
 
+        preferences.$animationFPS
+            .dropFirst()
+            .sink { [weak self] fps in
+                self?.canvas?.animationFPS = fps
+            }
+            .store(in: &cancellables)
+
         store.$view
             .dropFirst()
             .sink { [weak self] view in
@@ -192,14 +202,19 @@ final class PetWindowController: ObservableObject {
         preferences.$sleepAfterSeconds
             .dropFirst()
             .sink { [weak self] _ in
-                self?.updateSleeping()
+                DispatchQueue.main.async {
+                    self?.updateSleeping()
+                }
             }
             .store(in: &cancellables)
 
         ui.$sleeping
             .dropFirst()
             .sink { [weak self] _ in
-                self?.applyCurrentPetState()
+                // @Published 在 willSet 阶段发值，延后一拍读 effectiveSleeping。
+                DispatchQueue.main.async {
+                    self?.applyCurrentPetState()
+                }
             }
             .store(in: &cancellables)
 
@@ -210,6 +225,43 @@ final class PetWindowController: ObservableObject {
                 if text != nil {
                     self?.canvas?.playHappy()
                 }
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: NSApplication.didHideNotification)
+            .sink { [weak self] _ in
+                self?.appHidden = true
+                self?.suspendPet()
+            }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: NSApplication.didUnhideNotification)
+            .sink { [weak self] _ in
+                self?.appHidden = false
+                self?.resumePetIfPossible()
+            }
+            .store(in: &cancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidSleepNotification)
+            .sink { [weak self] _ in
+                self?.screensAwake = false
+                self?.suspendPet()
+            }
+            .store(in: &cancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)
+            .sink { [weak self] _ in
+                self?.screensAwake = true
+                self?.resumePetIfPossible()
+            }
+            .store(in: &cancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidResignActiveNotification)
+            .sink { [weak self] _ in
+                self?.sessionActive = false
+                self?.suspendPet()
+            }
+            .store(in: &cancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidBecomeActiveNotification)
+            .sink { [weak self] _ in
+                self?.sessionActive = true
+                self?.resumePetIfPossible()
             }
             .store(in: &cancellables)
     }
@@ -258,6 +310,7 @@ final class PetWindowController: ObservableObject {
         let canvas = PetCanvasView(frame: CGRect(origin: .zero, size: size))
         canvas.autoresizingMask = [.width, .height]
         canvas.scale = scale
+        canvas.animationFPS = preferences.animationFPS
         canvas.apply(view: effectiveView)
         canvas.sleeping = effectiveSleeping
         canvas.transientText = ui.transientText
@@ -265,6 +318,16 @@ final class PetWindowController: ObservableObject {
         canvas.onDragBegan = { [weak self] in self?.dragBegan() }
         canvas.onDragEnded = { [weak self] in self?.dragEnded() }
         canvas.onContextMenu = { [weak self] in self?.onContextMenu() }
+        NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification, object: panel)
+            .sink { [weak self, weak panel] _ in
+                guard let panel else { return }
+                if panel.occlusionState.contains(.visible) {
+                    self?.canvas?.setAnimationsPaused(false)
+                } else {
+                    self?.canvas?.setAnimationsPaused(true)
+                }
+            }
+            .store(in: &cancellables)
         panel.contentView = canvas
         self.canvas = canvas
         self.panel = panel
@@ -418,9 +481,13 @@ final class PetWindowController: ObservableObject {
     }
 
     private func updateSleeping() {
-        let idleEnough = preferences.sleepAfterSeconds > 0
+        let state = store.view.state
+        let canSleep = state == .idle || state == .done
+        let next = canSleep
+            && preferences.sleepAfterSeconds > 0
             && Date().timeIntervalSince(lastActivity) >= preferences.sleepAfterSeconds
-        ui.sleeping = store.view.state == .idle && idleEnough
+        guard ui.sleeping != next else { return }
+        ui.sleeping = next
     }
 
     private var effectiveView: PetViewState {
@@ -434,6 +501,27 @@ final class PetWindowController: ObservableObject {
     private func applyCurrentPetState() {
         canvas?.apply(view: effectiveView)
         canvas?.sleeping = effectiveSleeping
+    }
+
+    private func suspendPet() {
+        canvas?.setAnimationsPaused(true)
+        panel?.orderOut(nil)
+        mouseTimer?.invalidate()
+        mouseTimer = nil
+        sleepTimer?.invalidate()
+        sleepTimer = nil
+        catPetCheckTimer?.invalidate()
+        catPetCheckTimer = nil
+        watcher?.stop()
+    }
+
+    private func resumePetIfPossible() {
+        guard preferences.enabled, sessionActive, screensAwake, !appHidden, let panel else { return }
+        panel.orderFrontRegardless()
+        canvas?.setAnimationsPaused(false)
+        updateMouseRegion()
+        startTimers()
+        syncHookWatcher()
     }
 
     private func resetDemo() {
