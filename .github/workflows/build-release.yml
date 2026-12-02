@@ -1,0 +1,181 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: runcat-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build universal macOS app
+    runs-on: macos-15
+    timeout-minutes: 45
+    outputs:
+      distribution: ${{ steps.distribution.outputs.label }}
+      version: ${{ steps.version.outputs.version }}
+    env:
+      APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "RUNCAT_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION"
+
+      - name: Import Developer ID certificate
+        if: env.APPLE_CERTIFICATE_P12_BASE64 != ''
+        run: |
+          set -euo pipefail
+          : "${APPLE_CERTIFICATE_PASSWORD:?APPLE_CERTIFICATE_PASSWORD secret is required}"
+          : "${KEYCHAIN_PASSWORD:?KEYCHAIN_PASSWORD secret is required}"
+
+          CERTIFICATE="$RUNNER_TEMP/developer-id.p12"
+          KEYCHAIN="$RUNNER_TEMP/runcat-signing.keychain-db"
+          echo "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$CERTIFICATE"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$CERTIFICATE" \
+            -k "$KEYCHAIN" \
+            -P "$APPLE_CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s \
+            -k "$KEYCHAIN_PASSWORD" \
+            "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" \
+            $(security list-keychains -d user | tr -d '"')
+
+          IDENTITY="${APPLE_SIGNING_IDENTITY:-}"
+          if [[ -z "$IDENTITY" ]]; then
+            IDENTITY="$(
+              security find-identity -v -p codesigning "$KEYCHAIN" \
+                | awk -F'"' '/Developer ID Application/{print $2; exit}'
+            )"
+          fi
+          if [[ -z "$IDENTITY" ]]; then
+            echo "No Developer ID Application identity found in the imported certificate." >&2
+            exit 1
+          fi
+          echo "RUNCAT_CODE_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "Signing identity: $IDENTITY"
+
+      - name: Resolve distribution type
+        id: distribution
+        run: |
+          if [[ -n "${RUNCAT_CODE_SIGN_IDENTITY:-}" ]]; then
+            if [[ -n "${APPLE_ID:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ]]; then
+              LABEL=notarized
+            else
+              LABEL=signed
+            fi
+          else
+            LABEL=adhoc
+          fi
+          echo "RUNCAT_DISTRIBUTION_LABEL=$LABEL" >> "$GITHUB_ENV"
+          echo "label=$LABEL" >> "$GITHUB_OUTPUT"
+          echo "Distribution: $LABEL"
+
+      - name: Build universal app
+        env:
+          RUNCAT_UNIVERSAL: "1"
+          RUNCAT_BUILD_NUMBER: ${{ github.run_number }}
+        run: ./scripts/build_app.sh release
+
+      - name: Notarize app
+        if: steps.distribution.outputs.label == 'notarized'
+        run: |
+          set -euo pipefail
+          ditto -c -k --keepParent build/RunCat.app "$RUNNER_TEMP/RunCat-notarization.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/RunCat-notarization.zip" \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --wait
+          xcrun stapler staple build/RunCat.app
+          xcrun stapler validate build/RunCat.app
+          spctl --assess --type execute --verbose=4 build/RunCat.app
+
+      - name: Package ZIP and DMG
+        env:
+          RUNCAT_ARCH_LABEL: universal
+        run: ./scripts/package_app.sh
+
+      - name: Write build summary
+        run: |
+          {
+            echo "### RunCat macOS build"
+            echo
+            echo "- Version: \`$RUNCAT_VERSION\`"
+            echo "- Distribution: \`$RUNCAT_DISTRIBUTION_LABEL\`"
+            if [[ "$RUNCAT_DISTRIBUTION_LABEL" == "notarized" ]]; then
+              echo "- Gatekeeper: signed and notarized; downloaded app can launch normally."
+            else
+              echo "- Gatekeeper: not notarized. Download artifacts are for testing; macOS will block normal double-click launch."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RunCat-macOS
+          path: build/release/
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v') && needs.build.outputs.distribution == 'notarized'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: RunCat-macOS
+          path: dist
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --title "RunCat $GITHUB_REF_NAME" \
+              --generate-notes
+          fi

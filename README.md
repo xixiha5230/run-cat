@@ -73,6 +73,62 @@ open /Applications/RunCat.app
 > 本机若只有 Command Line Tools，脚本会自动选择与编译器匹配的 SDK，并把
 > SwiftPM 缓存放到 `build/` 内，避免沙箱或权限问题。
 
+### GitHub Actions 自动构建与发布
+
+`.github/workflows/build-release.yml` 会在 push / PR / 手动触发时构建
+**Intel + Apple Silicon 通用版**，并上传 `RunCat-macOS` artifact。
+
+推送 `v*` tag 时，如果配置了 Apple Developer ID 和公证凭据，会自动：
+
+1. Developer ID 签名并启用 Hardened Runtime
+2. 提交 Apple notarization 并 stapling
+3. 生成 ZIP / DMG / SHA256SUMS.txt
+4. 创建或更新对应的 GitHub Release
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+需要的仓库 Secrets：
+
+| Secret | 内容 |
+| --- | --- |
+| `APPLE_CERTIFICATE_P12_BASE64` | Developer ID Application 证书 `.p12` 的 Base64 |
+| `APPLE_CERTIFICATE_PASSWORD` | 导出 `.p12` 时设置的密码 |
+| `KEYCHAIN_PASSWORD` | CI 临时 keychain 的任意随机密码 |
+| `APPLE_SIGNING_IDENTITY` | 可选；证书完整名称，留空会自动查找 |
+| `APPLE_TEAM_ID` | Apple Developer Team ID |
+| `APPLE_ID` | 用于公证的 Apple ID |
+| `APPLE_APP_SPECIFIC_PASSWORD` | Apple ID 的 App 专用密码 |
+
+证书可用下面的方式转成 Base64：
+
+```bash
+base64 -i DeveloperIDApplication.p12 | pbcopy
+```
+
+没有配置签名 Secrets 时，工作流仍会生成通用版 artifact，但产物是 ad-hoc 签名，
+**不会自动发布 Release**。ad-hoc 版本从网络下载后会被 Gatekeeper 拦截，不适合直接分发。
+
+### 别人下载后能直接运行吗？
+
+- **ad-hoc 签名（当前默认）**：不能保证双击直接运行。macOS 会提示无法验证开发者，
+  需要右键「打开」，或在终端执行
+  `xattr -dr com.apple.quarantine /Applications/RunCat.app` 移除隔离属性，
+  不适合普通用户。
+- **Developer ID 签名 + notarization**：可以。配置上面的 Secrets 后，Release 里的
+  ZIP / DMG 包含已公证并 stapled 的 App，Intel 和 Apple Silicon Mac 都可以正常双击运行。
+- 公证需要付费加入 Apple Developer Program。
+
+本地也可以生成同样的通用版本：
+
+```bash
+RUNCAT_UNIVERSAL=1 RUNCAT_VERSION=1.0.0 ./scripts/build_app.sh release
+RUNCAT_VERSION=1.0.0 RUNCAT_ARCH_LABEL=universal \
+  RUNCAT_DISTRIBUTION_LABEL=adhoc ./scripts/package_app.sh
+```
+
 ## 使用说明
 
 1. 菜单栏出现小猫后，**点击**打开状态面板，**右键**打开快捷菜单。
