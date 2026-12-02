@@ -78,12 +78,12 @@ open /Applications/RunCat.app
 `.github/workflows/build-release.yml` 会在 push / PR / 手动触发时构建
 **Intel + Apple Silicon 通用版**，并上传 `RunCat-macOS` artifact。
 
-推送 `v*` tag 时，如果配置了 Apple Developer ID 和公证凭据，会自动：
+推送 `v*` tag 时会自动：
 
-1. Developer ID 签名并启用 Hardened Runtime
-2. 提交 Apple notarization 并 stapling
-3. 生成 ZIP / DMG / SHA256SUMS.txt
-4. 创建或更新对应的 GitHub Release
+1. 构建 Intel + Apple Silicon 通用版
+2. 生成 ZIP / DMG / SHA256SUMS.txt，并附带 `INSTALL.txt`
+3. 创建或更新对应的 GitHub Release
+4. 如果配置了 Apple Developer ID 和公证凭据，再完成签名、notarization 和 stapling
 
 ```bash
 git tag v1.0.0
@@ -108,15 +108,14 @@ git push origin v1.0.0
 base64 -i DeveloperIDApplication.p12 | pbcopy
 ```
 
-没有配置签名 Secrets 时，工作流仍会生成通用版 artifact，但产物是 ad-hoc 签名，
-**不会自动发布 Release**。ad-hoc 版本从网络下载后会被 Gatekeeper 拦截，不适合直接分发。
+没有配置签名 Secrets 时，工作流会发布 **ad-hoc 版本**。这个版本可以运行，但首次打开
+需要按 Release 页面和 `INSTALL.txt` 的说明手动放行。
 
 ### 别人下载后能直接运行吗？
 
-- **ad-hoc 签名（当前默认）**：不能保证双击直接运行。macOS 会提示无法验证开发者，
-  需要右键「打开」，或在终端执行
-  `xattr -dr com.apple.quarantine /Applications/RunCat.app` 移除隔离属性，
-  不适合普通用户。
+- **ad-hoc 签名（当前默认）**：可以运行，但首次打开不是无感双击。macOS 会提示无法
+  验证开发者，需要右键「打开」，或到「系统设置 → 隐私与安全性」点击「仍要打开」。
+  首次放行后，后续可以直接双击打开。Release 压缩包内附有 `INSTALL.txt`。
 - **Developer ID 签名 + notarization**：可以。配置上面的 Secrets 后，Release 里的
   ZIP / DMG 包含已公证并 stapled 的 App，Intel 和 Apple Silicon Mac 都可以正常双击运行。
 - 公证需要付费加入 Apple Developer Program。

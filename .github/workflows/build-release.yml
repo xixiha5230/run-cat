@@ -142,7 +142,7 @@ jobs:
             if [[ "$RUNCAT_DISTRIBUTION_LABEL" == "notarized" ]]; then
               echo "- Gatekeeper: signed and notarized; downloaded app can launch normally."
             else
-              echo "- Gatekeeper: not notarized. Download artifacts are for testing; macOS will block normal double-click launch."
+              echo "- Gatekeeper: ad-hoc signed. First launch needs right-click Open or Privacy & Security → Open Anyway."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -155,7 +155,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v') && needs.build.outputs.distribution == 'notarized'
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -167,15 +167,52 @@ jobs:
           name: RunCat-macOS
           path: dist
 
+      - name: Prepare release notes
+        env:
+          DISTRIBUTION: ${{ needs.build.outputs.distribution }}
+        run: |
+          set -euo pipefail
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          cat > "$NOTES" <<EOF
+          ## RunCat $GITHUB_REF_NAME
+
+          macOS 13+，Intel 与 Apple Silicon 通用版。
+
+          ### 安装
+
+          1. 下载 ZIP 或 DMG。
+          2. 将 RunCat.app 拖到「应用程序」。
+          EOF
+          if [[ "$DISTRIBUTION" == "notarized" ]]; then
+            cat >> "$NOTES" <<'EOF'
+
+          这个版本已完成 Apple 签名和公证，可以直接打开。
+          EOF
+          else
+            cat >> "$NOTES" <<'EOF'
+
+          这个版本使用 ad-hoc 签名，首次打开需要手动放行：
+
+          - 右键 RunCat.app →「打开」→ 再次点击「打开」。
+          - 如果右键菜单没有「打开」：打开「系统设置 → 隐私与安全性」，
+            在安全性区域点击「仍要打开」。
+          - 首次放行后，后续可以直接双击打开。
+
+          详细说明见压缩包内的 `INSTALL.txt`。
+          EOF
+          fi
+          echo "NOTES=$NOTES" >> "$GITHUB_ENV"
+
       - name: Create or update release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file "$NOTES"
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else
             gh release create "$GITHUB_REF_NAME" dist/* \
               --title "RunCat $GITHUB_REF_NAME" \
-              --generate-notes
+              --notes-file "$NOTES"
           fi
