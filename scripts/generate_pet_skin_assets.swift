@@ -80,7 +80,7 @@ func dropImage(width: CGFloat, pad: CGFloat) -> CGImage? {
         withShadow(
             context,
             dy: 1,
-            blur: 1,
+            blur: 2, // CSS drop-shadow(0 1px 1px)：CG blur ≈ CSS×2
             color: NSColor(srgbRed: 30 / 255, green: 90 / 255, blue: 160 / 255, alpha: 0.35),
             scale: artScale
         ) {
@@ -142,7 +142,7 @@ func flowerImage(size: CGFloat, pad: CGFloat, petal: UInt32) -> CGImage? {
         withShadow(
             context,
             dy: 1,
-            blur: 1,
+            blur: 2, // CSS drop-shadow(0 1px 1px)：CG blur ≈ CSS×2
             color: NSColor.black.withAlphaComponent(0.18),
             scale: artScale
         ) {
@@ -189,7 +189,7 @@ func zeeImage(letter: String, font: NSFont, fill: UInt32, box: CGSize, pad: CGFl
         withShadow(
             context,
             dy: 2,
-            blur: 4,
+            blur: 8, // CSS text-shadow(0 2px 4px)：CG blur ≈ CSS×2
             color: NSColor(srgbRed: 70 / 255, green: 80 / 255, blue: 160 / 255, alpha: 0.25),
             scale: artScale
         ) {

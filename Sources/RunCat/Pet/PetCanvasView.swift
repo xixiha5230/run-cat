@@ -683,10 +683,7 @@ final class PetCanvasView: NSView {
 
         let font = Self.font(size: style.textSize, weight: style.weight)
         let lineHeight = font.pointSize * 1.35
-        let attributed = NSAttributedString(string: text, attributes: [
-            .font: font,
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): style.textColor.cgColor
-        ])
+        let attributed = Self.styledText(text, size: style.textSize, weight: style.weight, color: style.textColor)
         let single = CTLineCreateWithAttributedString(attributed)
         let maxContent = Self.lineWidth(single)
         let wrapWidth = min(maxContent, style.maxWidth)
@@ -698,12 +695,10 @@ final class PetCanvasView: NSView {
         let subFont = NSFont.systemFont(ofSize: style.subSize)
         var subLine: CTLine?
         var subWidth: CGFloat = 0
-        let subLineHeight = ceil(subFont.ascender - subFont.descender + subFont.leading)
+        // Chrome renders `.sub` (11px, line-height normal) as a 16px line with PingFang SC.
+        let subLineHeight: CGFloat = 16
         if !sub.isEmpty {
-            let subAttributed = NSAttributedString(string: sub, attributes: [
-                .font: subFont,
-                NSAttributedString.Key(kCTForegroundColorAttributeName as String): style.subColor.cgColor
-            ])
+            let subAttributed = Self.styledText(sub, size: style.subSize, weight: "regular", color: style.subColor)
             let full = CTLineCreateWithAttributedString(subAttributed)
             if Self.lineWidth(full) > 190 {
                 let ellipsis = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: [
@@ -717,9 +712,9 @@ final class PetCanvasView: NSView {
             subWidth = min(Self.lineWidth(subLine!), 190)
         }
 
-        let contentWidth = ceil(min(max(wrapWidth, subWidth), style.maxWidth))
+        let contentWidth = min(max(wrapWidth, subWidth), style.maxWidth)
         let textHeight = CGFloat(lines.count) * lineHeight
-        let contentHeight = ceil(textHeight + (subLine == nil ? 0 : 2 + subLineHeight))
+        let contentHeight = textHeight + (subLine == nil ? 0 : 2 + subLineHeight)
         let contentSize = CGSize(width: max(contentWidth, 1), height: max(contentHeight, 1))
         let textImage = PetSkinAssets.drawImage(size: contentSize, scale: textPixelScale) { context in
             let natural = font.ascender - font.descender
@@ -1005,6 +1000,42 @@ final class PetCanvasView: NSView {
         return NSFont.systemFont(ofSize: size, weight: weight)
     }
 
+    /// Matches WebKit/Blink font fallback on macOS: characters covered by the
+    /// system UI font use SF, everything else (CJK, full-width punctuation)
+    /// falls back to PingFang SC at the matching weight.
+    private static func styledText(
+        _ text: String,
+        size: CGFloat,
+        weight: String,
+        color: NSColor
+    ) -> NSAttributedString {
+        let primary = font(size: size, weight: weight)
+        let fallback = pingFang(size: size, weight: weight) ?? primary
+        let colorKey = NSAttributedString.Key(kCTForegroundColorAttributeName as String)
+        let result = NSMutableAttributedString()
+        for character in text {
+            let piece = String(character)
+            let utf16 = Array(piece.utf16)
+            var glyphs = [CGGlyph](repeating: 0, count: utf16.count)
+            let covered = CTFontGetGlyphsForCharacters(primary, utf16, &glyphs, utf16.count)
+            result.append(NSAttributedString(string: piece, attributes: [
+                .font: covered ? primary : fallback,
+                colorKey: color.cgColor
+            ]))
+        }
+        return result
+    }
+
+    private static func pingFang(size: CGFloat, weight: String) -> NSFont? {
+        let name: String
+        switch weight.lowercased() {
+        case "medium": name = "PingFangSC-Medium"
+        case "semibold", "bold", "heavy": name = "PingFangSC-Semibold"
+        default: name = "PingFangSC-Regular"
+        }
+        return NSFont(name: name, size: size)
+    }
+
     private static func lineWidth(_ line: CTLine) -> CGFloat {
         CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line))
     }
@@ -1033,6 +1064,7 @@ final class PetCanvasView: NSView {
         context.saveGState()
         context.setShadow(
             offset: CGSize(width: 0, height: -dy * scale),
+            // 气泡是 CSS box-shadow：blur 半径与 CGContext 的 blur 参数一一对应。
             blur: blur * scale,
             color: color.cgColor
         )

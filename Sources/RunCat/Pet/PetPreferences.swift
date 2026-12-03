@@ -48,7 +48,13 @@ final class PetPreferences: ObservableObject {
 
         let imported = Self.importCatPetConfigIfNeeded(defaults: defaults)
         enabled = defaults.object(forKey: Keys.enabled) as? Bool ?? true
-        scale = Self.clampScale(defaults.object(forKey: Keys.scale) as? Double ?? imported.scale)
+        let storedScale = Self.clampScale(defaults.object(forKey: Keys.scale) as? Double ?? imported.scale)
+        // 调试/截图对照用：只影响本次进程，不写回偏好（didSet 在 init 内不触发）。
+        if let override = ProcessInfo.processInfo.environment["RUNCAT_PET_SCALE"].flatMap(Double.init) {
+            scale = Self.clampScale(override)
+        } else {
+            scale = storedScale
+        }
         sleepAfterSeconds = max(
             0,
             defaults.object(forKey: Keys.sleepAfter) as? Double ?? imported.sleepAfterSeconds
@@ -64,7 +70,7 @@ final class PetPreferences: ObservableObject {
         y = defaults.object(forKey: Keys.y) as? Double ?? imported.y
 
         if defaults.object(forKey: Keys.scale) == nil {
-            defaults.set(scale, forKey: Keys.scale)
+            defaults.set(storedScale, forKey: Keys.scale)
         }
         if defaults.object(forKey: Keys.sleepAfter) == nil {
             defaults.set(sleepAfterSeconds, forKey: Keys.sleepAfter)

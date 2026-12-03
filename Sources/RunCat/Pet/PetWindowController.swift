@@ -168,14 +168,39 @@ final class PetWindowController: ObservableObject {
             demoView = .idle
             demoSleeping = true
         }
+        let demoStart = CACurrentMediaTime()
         applyCurrentPetState()
         updateMouseRegion()
+        freezeForDebugIfNeeded(since: demoStart)
 
         let work = DispatchWorkItem { [weak self] in
             self?.resetDemo()
         }
         demoResetWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.demoDuration, execute: work)
+    }
+
+    /// 调试用：`RUNCAT_PET_FREEZE=<秒>` 把演示状态冻结在切换后第 t 秒，便于和原版逐帧对照。
+    private func freezeForDebugIfNeeded(since start: CFTimeInterval) {
+        guard let raw = ProcessInfo.processInfo.environment["RUNCAT_PET_FREEZE"],
+              let offset = Double(raw),
+              let layer = panel?.contentView?.layer else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            // 以本次状态切换安装的动画起点为 t=0（气泡入场或状态动画），与 CSS 的 currentTime 对齐。
+            var anchor: CFTimeInterval?
+            func scan(_ l: CALayer) {
+                for key in l.animationKeys() ?? [] where key.hasPrefix("skin.state") {
+                    if let begin = l.animation(forKey: key)?.beginTime {
+                        anchor = min(anchor ?? begin, begin)
+                    }
+                }
+                l.sublayers?.forEach(scan)
+            }
+            scan(layer)
+            let local = layer.convertTime((anchor ?? start) + offset, from: nil)
+            layer.speed = 0
+            layer.timeOffset = local
+        }
     }
 
     // MARK: - Window

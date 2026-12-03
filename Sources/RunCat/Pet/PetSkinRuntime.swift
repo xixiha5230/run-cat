@@ -815,13 +815,21 @@ private final class EffectNode {
             let asset = instance.asset ?? spec.sprite
             let box = instance.box?.cgSize ?? spec.box?.cgSize ?? CGSize(width: 12, height: 12)
             let scale = max(instance.scale ?? 1, 0.01)
-            layer.bounds = CGRect(
-                origin: .zero,
-                size: CGSize(width: box.width * scale, height: box.height * scale)
-            )
-            layer.anchorPoint = CGPoint(
+            // 渲染出的帧四周带 `PetSkinAssets.padding` 透明边（给阴影留位），
+            // 图层要按带边尺寸摆放，否则整张图会被压进 box 里、特效缩小一圈。
+            let size = CGSize(width: box.width * scale, height: box.height * scale)
+            let pad = PetSkinAssets.padding * scale
+            let anchor = CGPoint(
                 x: instance.anchor?.x ?? spec.anchor?.x ?? 0.5,
                 y: instance.anchor?.y ?? spec.anchor?.y ?? 0.5
+            )
+            layer.bounds = CGRect(
+                origin: .zero,
+                size: CGSize(width: size.width + pad * 2, height: size.height + pad * 2)
+            )
+            layer.anchorPoint = CGPoint(
+                x: (pad + anchor.x * size.width) / layer.bounds.width,
+                y: (pad + anchor.y * size.height) / layer.bounds.height
             )
             let position = instance.position?.cgPoint ?? .zero
             layer.position = position
@@ -877,7 +885,10 @@ private final class EffectNode {
                 speed: 1,
                 durationOverride: nil,
                 delegate: nil,
-                box: instance.layer.bounds.size,
+                box: CGSize(
+                    width: instance.layer.bounds.width - PetSkinAssets.padding * 2,
+                    height: instance.layer.bounds.height - PetSkinAssets.padding * 2
+                ),
                 holdFirstFrameDuringDelay: true
             )
         }
@@ -921,8 +932,8 @@ enum PetSkinAnimationBuilder {
             let times = track.keys.map { NSNumber(value: $0.time) }
             switch track.property {
             case "translate":
-                let xs = track.keys.map { $0.numbers.count > 1 ? $0.numbers[1] : 0 }
-                let ys = track.keys.map { $0.numbers.count > 2 ? $0.numbers[2] : 0 }
+                let xs = track.keys.map { $0.numbers.first ?? 0 }
+                let ys = track.keys.map { $0.numbers.count > 1 ? $0.numbers[1] : 0 }
                 if xs.contains(where: { abs($0) > 0.0001 }) {
                     tracks.append(keyframe(
                         "transform.translation.x",
@@ -942,8 +953,8 @@ enum PetSkinAnimationBuilder {
                     ))
                 }
             case "scale":
-                let xs = track.keys.map { $0.numbers.count > 1 ? $0.numbers[1] : ($0.numbers.first ?? 1) }
-                let ys = track.keys.map { $0.numbers.count > 2 ? $0.numbers[2] : ($0.numbers.first ?? 1) }
+                let xs = track.keys.map { $0.numbers.first ?? 1 }
+                let ys = track.keys.map { $0.numbers.count > 1 ? $0.numbers[1] : ($0.numbers.first ?? 1) }
                 if xs.contains(where: { abs($0 - 1) > 0.0001 }) {
                     tracks.append(keyframe(
                         "transform.scale.x",
@@ -1113,7 +1124,8 @@ private final class InteractionDelegate: NSObject, CAAnimationDelegate {
 // MARK: - 素材缓存 / 渲染
 
 final class PetSkinAssets {
-    static let padding: CGFloat = 20
+    /// 预渲染画布四周留白：要容纳 hover 时 drop-shadow(0 6px 10px) 的模糊范围。
+    static let padding: CGFloat = 32
 
     private let root: URL
     private var cache: [String: [CGImage]] = [:]
@@ -1238,9 +1250,11 @@ final class PetSkinAssets {
             if let shadow {
                 let color = NSColor.black.withAlphaComponent(shadow.alpha ?? 0.28)
                 context.saveGState()
+                // skin.json 的 blur 沿用 CSS 的 blur 半径语义；同样的扩散范围，
+                // CGContext.setShadow 的 blur 约为 CSS 值的 2 倍（对照 Chrome 实测）。
                 context.setShadow(
                     offset: CGSize(width: 0, height: -(shadow.dy ?? 4) * pixelScale),
-                    blur: (shadow.blur ?? 6) * pixelScale,
+                    blur: (shadow.blur ?? 6) * 2 * pixelScale,
                     color: color.cgColor
                 )
                 context.beginTransparencyLayer(auxiliaryInfo: nil)
