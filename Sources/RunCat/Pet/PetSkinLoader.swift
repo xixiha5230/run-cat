@@ -140,6 +140,25 @@ enum PetSkinLoader {
         let manager = FileManager.default
         let normal = legacyRoot.appendingPathComponent("pet.png")
         guard manager.fileExists(atPath: normal.path) else { return nil }
+        let hasDone = manager.fileExists(atPath: legacyRoot.appendingPathComponent("pet-done.png").path)
+        let hasSleep = manager.fileExists(atPath: legacyRoot.appendingPathComponent("pet-sleep.png").path)
+        let doneAsset = hasDone ? "pet-done.png" : "pet.png"
+        // 与原版 CSS 一致：有睡觉图时切横躺图 + sleep-breathe，否则原图做 snooze。
+        let sleepPart = hasSleep ? """
+            ,"sleep": {
+              "parent": "wrap",
+              "asset": "pet-sleep.png",
+              "box": [192, 112.5],
+              "anchor": [0.5, 0],
+              "position": [60, 0],
+              "z": 3,
+              "hidden": true,
+              "shadow": { "dy": 4, "blur": 6, "alpha": 0.28 }
+            }
+            """ : ""
+        let sleepState = hasSleep
+            ? #"{ "parts": { "body": { "hidden": true }, "sleep": { "hidden": false } }, "play": [ { "part": "sleep", "animation": "sleepBreathe" } ], "bubble": { "show": false } }"#
+            : #"{ "parts": { "body": "pet.png" }, "play": [ { "part": "body", "animation": "snooze" } ], "bubble": { "show": false } }"#
         let json = """
         {
           "schema": 1,
@@ -149,23 +168,18 @@ enum PetSkinLoader {
           "version": "0",
           "stage": { "size": [240, 270], "contentBox": [120, 120], "contentBottom": 10 },
           "parts": {
-            "wrap": { "box": [120, 120], "anchor": [0.5, 0], "position": [60, 10], "z": 1 },
+            "wrap": { "box": [120, 120], "anchor": [0.5, 0], "position": [120, 10], "z": 2 },
             "body": {
+              "parent": "wrap",
               "asset": "pet.png",
               "box": [120, 120],
               "anchor": [0.5, 0],
-              "position": [120, 10],
+              "position": [60, 0],
               "z": 2,
               "shadow": { "dy": 4, "blur": 6, "alpha": 0.28 },
               "hover": { "brightness": 1.04, "shadow": { "dy": 6, "blur": 10, "alpha": 0.32 } }
-            },
-            "sleep": {
-              "asset": "pet-sleep.png",
-              "box": [192, 112.5],
-              "anchor": [0.5, 0],
-              "position": [120, 10],
-              "z": 3
             }
+            \(sleepPart)
           },
           "animations": {
             "breathe": {
@@ -183,15 +197,61 @@ enum PetSkinLoader {
             "sleepBreathe": {
               "duration": 3.6, "easing": "ease-in-out", "repeat": "infinite",
               "tracks": [ { "property": "scale", "keys": [[0,1,1],[0.45,1.012,1.045],[1,1,1]] } ]
+            },
+            "snooze": {
+              "duration": 4, "easing": "ease-in-out", "repeat": "infinite",
+              "tracks": [
+                { "property": "rotate", "keys": [[0,-9],[0.5,-9],[1,-9]] },
+                { "property": "translate", "keys": [[0,0,-4],[0.5,0,-4],[1,0,-4]] },
+                { "property": "scale", "keys": [[0,1,0.97],[0.5,1.02,0.95],[1,1,0.97]] }
+              ]
+            },
+            "shake": {
+              "duration": 1.3, "easing": "ease-in-out", "repeat": "infinite",
+              "tracks": [
+                { "property": "translate", "keys": [[0,0,0],[0.05,-7,0],[0.1,7,0],[0.15,-6,0],[0.2,6,0],[0.25,-4,0],[0.3,3,0],[0.4,0,0],[1,0,0]] },
+                { "property": "rotate", "keys": [[0,0],[0.05,-5],[0.1,5],[0.15,-4],[0.2,4],[0.25,-2],[0.3,1],[0.4,0],[1,0]] }
+              ]
+            },
+            "hop": {
+              "duration": 0.6, "easing": "ease-out", "repeat": 3,
+              "tracks": [
+                { "property": "translate", "keys": [[0,0,0],[0.15,0,0],[0.45,0,30],[0.75,0,0],[1,0,0]] },
+                { "property": "scale", "keys": [[0,1,1],[0.15,1.08,0.9],[0.45,0.95,1.06],[0.75,1.06,0.92],[1,1,1]] }
+              ]
+            },
+            "pokeHop": {
+              "duration": 0.55, "easing": "ease-out", "repeat": 1,
+              "tracks": [
+                { "property": "translate", "keys": [[0,0,0],[0.15,0,0],[0.45,0,30],[0.75,0,0],[1,0,0]] },
+                { "property": "scale", "keys": [[0,1,1],[0.15,1.08,0.9],[0.45,0.95,1.06],[0.75,1.06,0.92],[1,1,1]] }
+              ]
+            },
+            "pulse": {
+              "duration": 1.3, "easing": "ease-out", "repeat": "infinite",
+              "tracks": [
+                { "property": "scale", "keys": [[0,0.75],[1,1.35]] },
+                { "property": "opacity", "keys": [[0,0.55],[1,0]] }
+              ]
             }
           },
           "effects": {},
           "states": {
             "idle":   { "parts": { "body": "pet.png" }, "play": [ { "part": "body", "animation": "breathe" } ] },
             "busy":   { "parts": { "body": "pet.png" }, "play": [ { "part": "body", "animation": "tilt" } ] },
-            "attention": { "parts": { "body": "pet.png" }, "play": [ { "part": "body", "animation": "breathe" } ] },
-            "done":   { "parts": { "body": "pet-done.png" }, "play": [ { "part": "body", "animation": "sway" } ] },
-            "sleep":  { "parts": { "body": null, "sleep": "pet-sleep.png" }, "play": [ { "part": "sleep", "animation": "sleepBreathe" } ] }
+            "attention": {
+              "parts": { "body": "pet.png" },
+              "play": [ { "part": "body", "animation": "breathe" }, { "part": "wrap", "animation": "shake" } ],
+              "ring": { "show": true, "animation": "pulse" }
+            },
+            "done":   {
+              "parts": { "body": "\(doneAsset)" },
+              "play": [ { "part": "wrap", "animation": "hop", "repeat": 3 }, { "part": "body", "animation": "sway" } ]
+            },
+            "sleep": \(sleepState)
+          },
+          "interaction": {
+            "poke": { "play": "pokeHop", "target": "wrap" }
           }
         }
         """
@@ -245,6 +305,21 @@ enum PetSkinLoader {
             }
             if let box = part.box, box.width <= 0 || box.height <= 0 {
                 errors.append("parts.\(id).box 必须为正数")
+            }
+            if let parent = part.parent {
+                if pack.parts[parent] == nil {
+                    errors.append("parts.\(id).parent 引用了不存在的 part \(parent)")
+                } else {
+                    var seen: Set<String> = [id]
+                    var cursor: String? = parent
+                    while let current = cursor {
+                        if !seen.insert(current).inserted {
+                            errors.append("parts.\(id).parent 形成了循环引用")
+                            break
+                        }
+                        cursor = pack.parts[current]?.parent
+                    }
+                }
             }
         }
 

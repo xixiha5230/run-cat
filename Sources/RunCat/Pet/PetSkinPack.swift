@@ -239,6 +239,8 @@ struct HoverSpec: Decodable {
 // MARK: - parts
 
 struct PartSpec: Decodable {
+    /// 父 part：子图层挂在父图层里，父图层的变换会叠加到子图层上（等价 CSS 嵌套元素）。
+    var parent: String?
     var asset: AssetSpec?
     var box: SkinSize?
     var anchor: SkinPoint?

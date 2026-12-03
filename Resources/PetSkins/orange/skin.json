@@ -13,12 +13,33 @@
   },
 
   "parts": {
-    "body": {
-      "asset": "body/idle.png",
+    "wrap": {
       "box": [120, 120],
       "anchor": [0.5, 0],
       "position": [120, 10],
+      "z": 2
+    },
+    "body": {
+      "parent": "wrap",
+      "asset": "body/idle.png",
+      "box": [120, 120],
+      "anchor": [0.5, 0],
+      "position": [60, 0],
       "z": 2,
+      "shadow": { "dy": 4, "blur": 6, "alpha": 0.28 },
+      "hover": {
+        "brightness": 1.04,
+        "shadow": { "dy": 6, "blur": 10, "alpha": 0.32 }
+      }
+    },
+    "sleep": {
+      "parent": "wrap",
+      "asset": "body/sleep.png",
+      "box": [192, 112.5],
+      "anchor": [0.5, 0],
+      "position": [60, 0],
+      "z": 3,
+      "hidden": true,
       "shadow": { "dy": 4, "blur": 6, "alpha": 0.28 },
       "hover": {
         "brightness": 1.04,
@@ -375,14 +396,17 @@
     },
     "attention": {
       "parts": { "body": "body/idle.png" },
-      "play": [ { "part": "body", "animation": "breathe" } ],
+      "play": [
+        { "part": "body", "animation": "breathe" },
+        { "part": "wrap", "animation": "shake" }
+      ],
       "badge": { "show": true, "kind": "attention", "animation": "badgePop" },
       "ring": { "show": true, "animation": "pulse" }
     },
     "done": {
       "parts": { "body": "body/done.png" },
       "play": [
-        { "part": "body", "animation": "hop", "repeat": 3 },
+        { "part": "wrap", "animation": "hop", "repeat": 3 },
         { "part": "body", "animation": "sway" },
         { "part": "body", "effect": "flower-0" },
         { "part": "body", "effect": "flower-1" },
@@ -395,13 +419,11 @@
     },
     "sleep": {
       "parts": {
-        "body": {
-          "asset": "body/sleep.png",
-          "box": [192, 112.5]
-        }
+        "body": { "hidden": true },
+        "sleep": { "hidden": false }
       },
       "play": [
-        { "part": "body", "animation": "sleepBreathe" },
+        { "part": "sleep", "animation": "sleepBreathe" },
         { "part": "body", "effect": "zzz" }
       ],
       "bubble": { "show": false }
@@ -409,8 +431,7 @@
   },
 
   "interaction": {
-    "poke": { "play": "pokeHop", "target": "body" },
-    "wake": { "play": "pokeHop", "target": "body" }
+    "poke": { "play": "pokeHop", "target": "wrap" }
   },
 
   "ui": {

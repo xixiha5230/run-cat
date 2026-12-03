@@ -96,23 +96,25 @@ final class PetSkinRuntime {
             let node = PartNode(id: id, spec: spec, runtime: self)
             node.build()
             parts[id] = node
-            // parts 使用 stage 坐标，直接挂在 contentRoot 的父层上。
-            contentRoot.superlayer?.addSublayer(node.container)
         }
-        // 重新按 z 排序（addSublayer 顺序即层级顺序）。
-        if let parent = contentRoot.superlayer {
+        // 按 z 排序后挂载：有 parent 的挂到父 part 的容器里，其余挂在 stage 上。
+        // addSublayer 顺序即同级层级顺序。
+        if let stageLayer = contentRoot.superlayer {
             let ordered = parts.values.sorted { lhs, rhs in
                 let lz = lhs.spec.z ?? 0
                 let rz = rhs.spec.z ?? 0
                 return lz == rz ? lhs.id < rhs.id : lz < rz
             }
             for node in ordered {
-                node.container.removeFromSuperlayer()
-                parent.addSublayer(node.container)
+                if let parentID = node.spec.parent, let parent = parts[parentID], parent !== node {
+                    parent.container.addSublayer(node.container)
+                } else {
+                    stageLayer.addSublayer(node.container)
+                }
             }
             // contentRoot（特效层）始终在最上面，但低于气泡/徽章。
             contentRoot.removeFromSuperlayer()
-            parent.addSublayer(contentRoot)
+            stageLayer.addSublayer(contentRoot)
         }
 
         for (id, spec) in skin.pack.effects {
@@ -157,7 +159,9 @@ final class PetSkinRuntime {
         let stateChanged = state != mode || sleeping != self.sleeping
         self.mode = state
         self.sleeping = sleeping
-        applyState(force: stateChanged || restart)
+        // 与 CSS 一致：状态切换时，同名动画不重启（例如 idle → attention 的呼吸保持连续），
+        // 只有动画内容变化的 part 才重装；同状态文字变化才整体重播。
+        applyState(force: restart, crossfade: stateChanged || restart)
         if stateChanged, !sleeping,
            let action = skin.pack.interaction?.stateEnter?[state.rawValue] {
             _ = play(action: action, name: "stateEnter.\(state.rawValue)")
@@ -168,14 +172,14 @@ final class PetSkinRuntime {
         sleeping ? "sleep" : mode.rawValue
     }
 
-    private func applyState(force: Bool) {
+    private func applyState(force: Bool, crossfade: Bool? = nil) {
         guard !paused else { return }
         let stateKey = effectiveStateKey
         let state = skin.pack.states[stateKey]
             ?? skin.pack.states[mode.rawValue]
             ?? skin.pack.states["idle"]
 
-        applyPartAssets(state: state, animated: force)
+        applyPartAssets(state: state, animated: crossfade ?? force)
         applyPartAnimations(state: state, force: force)
         applyEffects(state: state)
     }
@@ -289,7 +293,8 @@ final class PetSkinRuntime {
         }
         cooldowns[name] = now
 
-        let target = action.target ?? (parts["body"] != nil ? "body" : parts.keys.sorted().first ?? "body")
+        let target = action.target
+            ?? (parts["wrap"] != nil ? "wrap" : parts["body"] != nil ? "body" : parts.keys.sorted().first ?? "body")
         guard target != "bubble", let node = parts[target] else { return false }
         let spec: AnimationSpec
         switch action.play {
@@ -364,7 +369,7 @@ final class PetSkinRuntime {
             frameRate: CAFrameRateRange(minimum: 15, maximum: 120, preferred: animationFPS),
             assets: assets
         ) else { return false }
-        group.beginTime = CACurrentMediaTime()
+        group.beginTime = CACurrentMediaTime() + (spec.delay ?? 0)
         layer.removeAnimation(forKey: key)
         layer.add(group, forKey: key)
         return true
@@ -446,7 +451,8 @@ final class PetSkinRuntime {
         speed: Double,
         durationOverride: Double?,
         delegate: CAAnimationDelegate?,
-        box: CGSize
+        box: CGSize,
+        holdFirstFrameDuringDelay: Bool = false
     ) {
         guard let group = PetSkinAnimationBuilder.group(
             spec: spec,
@@ -457,8 +463,13 @@ final class PetSkinRuntime {
             frameRate: CAFrameRateRange(minimum: 15, maximum: 120, preferred: animationFPS),
             assets: assets
         ) else { return }
-        group.beginTime = CACurrentMediaTime() + delay
+        // 动画自身的 delay（CSS animation-delay）与播放处的 delay 叠加。
+        group.beginTime = CACurrentMediaTime() + delay + (spec.delay ?? 0)
         group.speed = Float(min(max(speed, 0.1), 10))
+        if holdFirstFrameDuringDelay {
+            // 延迟期间停在第一帧，避免特效在 animation-delay 内以静止原图露出来。
+            group.fillMode = group.fillMode == .forwards || group.fillMode == .both ? .both : .backwards
+        }
         group.delegate = delegate
         layer.add(group, forKey: key)
     }
@@ -544,7 +555,8 @@ private final class PartNode {
         animated: Bool,
         duration: Double
     ) {
-        let isHidden = hidden || (override?.hidden ?? false) || (spec.hidden ?? false)
+        // 状态里显式写了 hidden 时以状态为准，否则用 part 默认值。
+        let isHidden = hidden || (override?.hidden ?? spec.hidden ?? false)
         reportedHidden = isHidden
         let targetOpacity = isHidden ? 0 : Float(override?.opacity ?? spec.opacity ?? 1)
         if animated {
@@ -865,7 +877,8 @@ private final class EffectNode {
                 speed: 1,
                 durationOverride: nil,
                 delegate: nil,
-                box: instance.layer.bounds.size
+                box: instance.layer.bounds.size,
+                holdFirstFrameDuringDelay: true
             )
         }
     }
