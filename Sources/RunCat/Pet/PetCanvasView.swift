@@ -783,21 +783,27 @@ final class PetCanvasView: NSView {
             }
 
             if style.tail {
-                let tailCenter = CGPoint(x: pad + size.width / 2, y: pad + 1)
-                let tail = CGMutablePath()
-                tail.move(to: CGPoint(x: tailCenter.x, y: tailCenter.y - 7))
-                tail.addLine(to: CGPoint(x: tailCenter.x + 7, y: tailCenter.y))
-                tail.addLine(to: CGPoint(x: tailCenter.x, y: tailCenter.y + 7))
-                tail.addLine(to: CGPoint(x: tailCenter.x - 7, y: tailCenter.y))
-                tail.closeSubpath()
-                context.addPath(tail)
+                // 对应 CSS `#bubble::after`：12px 方块 + 右/下 2px 边框，bottom:-8px，旋转 45°。
+                // 外框 14px，中心在气泡外沿内侧 1px；只描朝下的两条边（y 向上）。
+                let center = CGPoint(x: pad + size.width / 2, y: pad + 1)
+                let half: CGFloat = 7 * 2.squareRoot()
+                let diamond = CGMutablePath()
+                diamond.move(to: CGPoint(x: center.x, y: center.y - half))
+                diamond.addLine(to: CGPoint(x: center.x + half, y: center.y))
+                diamond.addLine(to: CGPoint(x: center.x, y: center.y + half))
+                diamond.addLine(to: CGPoint(x: center.x - half, y: center.y))
+                diamond.closeSubpath()
+                context.addPath(diamond)
                 context.setFillColor(style.fill.cgColor)
                 context.fillPath()
+
+                let inner = half - 2.squareRoot()
                 context.setStrokeColor(style.border.cgColor)
                 context.setLineWidth(2)
-                context.move(to: CGPoint(x: tailCenter.x - 7, y: tailCenter.y))
-                context.addLine(to: CGPoint(x: tailCenter.x, y: tailCenter.y + 7))
-                context.addLine(to: CGPoint(x: tailCenter.x + 7, y: tailCenter.y))
+                context.setLineJoin(.miter)
+                context.move(to: CGPoint(x: center.x - inner - 1, y: center.y + 1))
+                context.addLine(to: CGPoint(x: center.x, y: center.y - inner))
+                context.addLine(to: CGPoint(x: center.x + inner + 1, y: center.y + 1))
                 context.strokePath()
             }
 
