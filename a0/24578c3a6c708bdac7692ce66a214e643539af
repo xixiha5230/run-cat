@@ -1,0 +1,30 @@
+Sources/RunCat/Pet/PetSkinRuntime.swift
+  s_d5651e635431ec::t_8f3b053e7cd9ac 162-164,175,182,454-455,469-472,880-881
+  s_d5651e635431ec::t_348e7885d92f21 558-559
+  s_d5651e635431ec::t_e8051e42434d8b 100-102,109-113,117,296-297,372,466-467
+Sources/RunCat/Pet/PetSkinPack.swift
+  s_d5651e635431ec::t_e8051e42434d8b 242-243
+Sources/RunCat/Pet/PetSkinLoader.swift
+  s_d5651e635431ec::t_737a8d24bbbf35 171,173,177,208-235,242-247,249-250,252-254,309-322
+  s_d5651e635431ec::t_5015c61c29c895 143-161,182,200-207,248,251
+docs/pet-skin-pack.md
+  s_d5651e635431ec::t_c2320b38f48c09 207,386
+Resources/PetSkins/orange/skin.json
+  s_d5651e635431ec::t_348e7885d92f21 16-21,23,27,34-47,399-402,409,422-423,426,434
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "a024578c3a6c708bdac7692ce66a214e643539af",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "kr-claude-opus-5.5"
+      },
+      "human_author": "xixiha5230 <31526189+xixiha5230@users.noreply.github.com>"
+    }
+  }
+}
