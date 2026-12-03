@@ -534,6 +534,7 @@ private final class PartNode {
         let scale = runtime.assetsScale
         art.contentsScale = scale
         hoverArt.contentsScale = scale
+        container.rasterizationScale = scale
         CATransaction.commit()
     }
 
@@ -801,7 +802,11 @@ private final class EffectNode {
             let layer = CALayer()
             let asset = instance.asset ?? spec.sprite
             let box = instance.box?.cgSize ?? spec.box?.cgSize ?? CGSize(width: 12, height: 12)
-            layer.bounds = CGRect(origin: .zero, size: box)
+            let scale = max(instance.scale ?? 1, 0.01)
+            layer.bounds = CGRect(
+                origin: .zero,
+                size: CGSize(width: box.width * scale, height: box.height * scale)
+            )
             layer.anchorPoint = CGPoint(
                 x: instance.anchor?.x ?? spec.anchor?.x ?? 0.5,
                 y: instance.anchor?.y ?? spec.anchor?.y ?? 0.5
