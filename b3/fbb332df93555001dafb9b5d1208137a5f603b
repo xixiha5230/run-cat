@@ -1,0 +1,40 @@
+Sources/RunCat/Pet/PetWindowController.swift
+  s_d5651e635431ec::t_e8bba1c990cf5c 189-191,194,197,199-202
+  s_d5651e635431ec::t_9ab03bb018ce29 171,174,183-188,203
+  s_d5651e635431ec::t_93210e3c820ad0 192-193
+  s_d5651e635431ec::t_239a4d207a3593 195-196,198
+Sources/RunCat/Support/WindowSnapshot.swift
+  s_d5651e635431ec::t_7d249096ccfbc9 23-27,36-52,61-73,76-86
+  s_d5651e635431ec::t_f6e544d5d27c0a 53-60
+  s_d5651e635431ec::t_e20eae8c99486a 74-75
+Sources/RunCat/Pet/PetPreferences.swift
+  s_d5651e635431ec::t_6af9c77b09c02f 51-57,73
+scripts/generate_pet_skin_assets.swift
+  s_d5651e635431ec::t_47b51690e81f86 83,145,192
+Sources/RunCat/Pet/PetSkinRuntime.swift
+  s_d5651e635431ec::t_47b51690e81f86 1253-1254
+  s_d5651e635431ec::t_e7009e28cdc724 818-825,828,831-832
+  s_d5651e635431ec::t_22437e8dbfb41f 935-936,956-957
+  s_d5651e635431ec::t_60413d07f73439 888-891
+  s_d5651e635431ec::t_0eed8a32ca7abf 1127-1128,1257
+Sources/RunCat/Pet/PetCanvasView.swift
+  s_d5651e635431ec::t_329ca70671ead3 686,698-699,701,717,1003-1036
+  s_d5651e635431ec::t_116a8f00db3346 715
+  s_d5651e635431ec::t_a98ded0dfad010 1067
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "b3fbb332df93555001dafb9b5d1208137a5f603b",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "kr-claude-opus-5.5"
+      },
+      "human_author": "xixiha5230 <31526189+xixiha5230@users.noreply.github.com>"
+    }
+  }
+}
