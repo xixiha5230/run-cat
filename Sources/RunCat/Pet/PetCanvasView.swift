@@ -161,6 +161,10 @@ final class PetCanvasView: NSView {
             ringLayer.removeAllAnimations()
             ringImageLayer.removeAllAnimations()
         } else {
+            badgeShown = false
+            badgeKind = ""
+            ringShown = false
+            bubbleShown = false
             render(animated: false)
         }
     }
@@ -519,7 +523,7 @@ final class PetCanvasView: NSView {
             ringLayer.opacity = 1
             ringImageLayer.opacity = skin.pack.ui?.ring?.image == nil ? 0 : 1
             CATransaction.commit()
-            if animated, let runtime {
+            if let runtime {
                 _ = runtime.install(named: name, on: ringLayer, key: "skin.ring")
                 _ = runtime.install(named: name, on: ringImageLayer, key: "skin.ring")
             }
