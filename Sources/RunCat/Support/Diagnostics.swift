@@ -34,7 +34,9 @@ enum Diagnostics {
 
         if let petPath = ProcessInfo.processInfo.environment["RUNCAT_SNAPSHOT_PET"],
            !petPath.isEmpty {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            let delay = ProcessInfo.processInfo.environment["RUNCAT_PET_SNAPSHOT_DELAY"]
+                .flatMap(TimeInterval.init) ?? 3
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                 MainActor.assumeIsolated {
                     controller.capturePet(to: petPath)
                 }

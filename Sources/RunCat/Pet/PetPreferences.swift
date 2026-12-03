@@ -9,6 +9,7 @@ final class PetPreferences: ObservableObject {
         static let sleepAfter = "petSleepAfterSeconds"
         static let muted = "petMuted"
         static let animationFPS = "petAnimationFPS"
+        static let skinID = "petSkinID"
         static let x = "petX"
         static let y = "petY"
     }
@@ -35,6 +36,10 @@ final class PetPreferences: ObservableObject {
         didSet { defaults.set(animationFPS, forKey: Keys.animationFPS) }
     }
 
+    @Published var skinID: String {
+        didSet { defaults.set(skinID, forKey: Keys.skinID) }
+    }
+
     @Published var x: Double?
     @Published var y: Double?
 
@@ -50,6 +55,11 @@ final class PetPreferences: ObservableObject {
         )
         muted = defaults.object(forKey: Keys.muted) as? Bool ?? imported.muted
         animationFPS = Self.clampFPS(defaults.object(forKey: Keys.animationFPS) as? Double ?? 60)
+        skinID = defaults.string(forKey: Keys.skinID) ?? PetSkinLoader.builtinID
+        if let override = ProcessInfo.processInfo.environment["RUNCAT_PET_SKIN"],
+           !override.isEmpty {
+            skinID = override
+        }
         x = defaults.object(forKey: Keys.x) as? Double ?? imported.x
         y = defaults.object(forKey: Keys.y) as? Double ?? imported.y
 
@@ -64,6 +74,9 @@ final class PetPreferences: ObservableObject {
         }
         if defaults.object(forKey: Keys.animationFPS) == nil {
             defaults.set(animationFPS, forKey: Keys.animationFPS)
+        }
+        if defaults.object(forKey: Keys.skinID) == nil {
+            defaults.set(skinID, forKey: Keys.skinID)
         }
         if let x { defaults.set(x, forKey: Keys.x) }
         if let y { defaults.set(y, forKey: Keys.y) }

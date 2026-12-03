@@ -1,0 +1,476 @@
+{
+  "schema": 1,
+  "id": "orange",
+  "name": "橘猫",
+  "author": "RunCat",
+  "version": "1.0.0",
+  "minAppVersion": "1.1.0",
+
+  "stage": {
+    "size": [240, 270],
+    "contentBox": [120, 120],
+    "contentBottom": 10
+  },
+
+  "parts": {
+    "body": {
+      "asset": "body/idle.png",
+      "box": [120, 120],
+      "anchor": [0.5, 0],
+      "position": [120, 10],
+      "z": 2,
+      "shadow": { "dy": 4, "blur": 6, "alpha": 0.28 },
+      "hover": {
+        "brightness": 1.04,
+        "shadow": { "dy": 6, "blur": 10, "alpha": 0.32 }
+      }
+    }
+  },
+
+  "animations": {
+    "breathe": {
+      "duration": 3.2,
+      "easing": "ease-in-out",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "scale", "keys": [[0, 1, 1], [0.5, 1.025, 0.975], [1, 1, 1]] }
+      ]
+    },
+    "tilt": {
+      "duration": 1.4,
+      "easing": "ease-in-out",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "rotate", "unit": "deg", "keys": [[0, -5], [0.5, 5], [1, -5]] }
+      ]
+    },
+    "sway": {
+      "duration": 2.2,
+      "easing": "ease-in-out",
+      "repeat": "infinite",
+      "delay": 1.8,
+      "tracks": [
+        { "property": "rotate", "unit": "deg", "keys": [[0, -3], [0.5, 3], [1, -3]] }
+      ]
+    },
+    "sleepBreathe": {
+      "duration": 3.6,
+      "easing": "ease-in-out",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "scale", "keys": [[0, 1, 1], [0.45, 1.012, 1.045], [1, 1, 1]] }
+      ]
+    },
+    "shake": {
+      "duration": 1.3,
+      "easing": "ease-in-out",
+      "repeat": "infinite",
+      "tracks": [
+        {
+          "property": "translate",
+          "unit": "px",
+          "keys": [[0, 0, 0], [0.05, -7, 0], [0.10, 7, 0], [0.15, -6, 0], [0.20, 6, 0], [0.25, -4, 0], [0.30, 3, 0], [0.40, 0, 0], [1, 0, 0]]
+        },
+        {
+          "property": "rotate",
+          "unit": "deg",
+          "keys": [[0, 0], [0.05, -5], [0.10, 5], [0.15, -4], [0.20, 4], [0.25, -2], [0.30, 1], [0.40, 0], [1, 0]]
+        }
+      ]
+    },
+    "hop": {
+      "duration": 0.6,
+      "easing": "ease-out",
+      "repeat": 3,
+      "tracks": [
+        {
+          "property": "translate",
+          "unit": "px",
+          "keys": [[0, 0, 0], [0.15, 0, 0], [0.45, 0, 30], [0.75, 0, 0], [1, 0, 0]]
+        },
+        {
+          "property": "scale",
+          "keys": [[0, 1, 1], [0.15, 1.08, 0.9], [0.45, 0.95, 1.06], [0.75, 1.06, 0.92], [1, 1, 1]]
+        }
+      ]
+    },
+    "pokeHop": {
+      "duration": 0.55,
+      "easing": "ease-out",
+      "repeat": 1,
+      "tracks": [
+        {
+          "property": "translate",
+          "unit": "px",
+          "keys": [[0, 0, 0], [0.15, 0, 0], [0.45, 0, 30], [0.75, 0, 0], [1, 0, 0]]
+        },
+        {
+          "property": "scale",
+          "keys": [[0, 1, 1], [0.15, 1.08, 0.9], [0.45, 0.95, 1.06], [0.75, 1.06, 0.92], [1, 1, 1]]
+        }
+      ]
+    },
+    "pulse": {
+      "duration": 1.3,
+      "easing": "ease-out",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "scale", "keys": [[0, 0.75], [1, 1.35]] },
+        { "property": "opacity", "keys": [[0, 0.55], [1, 0]] }
+      ]
+    },
+    "sweat-0": {
+      "duration": 1.8,
+      "easing": "ease-in",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "translate", "unit": "px", "keys": [[0, 0, 2], [0.18, 0, 0], [1, 3, -18]] },
+        { "property": "scale", "keys": [[0, 0.3, 0.5], [0.18, 1, 1], [1, 0.85, 1.1]] },
+        { "property": "opacity", "keys": [[0, 0], [0.18, 1], [0.75, 1], [1, 0]] }
+      ]
+    },
+    "sweat-1": {
+      "duration": 1.8,
+      "easing": "ease-in",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "translate", "unit": "px", "keys": [[0, 0, 2], [0.18, 0, 0], [1, -4, -18]] },
+        { "property": "scale", "keys": [[0, 0.3, 0.5], [0.18, 1, 1], [1, 0.85, 1.1]] },
+        { "property": "opacity", "keys": [[0, 0], [0.18, 1], [0.75, 1], [1, 0]] }
+      ]
+    },
+    "sweat-2": {
+      "duration": 1.8,
+      "easing": "ease-in",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "translate", "unit": "px", "keys": [[0, 0, 2], [0.18, 0, 0], [1, 4, -18]] },
+        { "property": "scale", "keys": [[0, 0.3, 0.5], [0.18, 1, 1], [1, 0.85, 1.1]] },
+        { "property": "opacity", "keys": [[0, 0], [0.18, 1], [0.75, 1], [1, 0]] }
+      ]
+    },
+    "bloom-0": {
+      "duration": 2.4,
+      "easing": "ease-out",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "translate", "unit": "px", "keys": [[0, 0, -6], [0.15, 0, 0], [0.25, 0, 2], [1, -14, 30]] },
+        { "property": "rotate", "unit": "deg", "keys": [[0, 0], [0.15, -36], [0.25, -48], [1, -120]] },
+        { "property": "scale", "keys": [[0, 0], [0.15, 1.15], [1, 0.7]] },
+        { "property": "opacity", "keys": [[0, 0], [0.15, 1], [0.75, 1], [1, 0]] }
+      ]
+    },
+    "bloom-1": {
+      "duration": 2.4,
+      "easing": "ease-out",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "translate", "unit": "px", "keys": [[0, 0, -6], [0.15, 0, 0], [0.25, 0, 2], [1, 14, 30]] },
+        { "property": "rotate", "unit": "deg", "keys": [[0, 0], [0.15, 42], [0.25, 56], [1, 140]] },
+        { "property": "scale", "keys": [[0, 0], [0.15, 1.15], [1, 0.7]] },
+        { "property": "opacity", "keys": [[0, 0], [0.15, 1], [0.75, 1], [1, 0]] }
+      ]
+    },
+    "bloom-2": {
+      "duration": 2.4,
+      "easing": "ease-out",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "translate", "unit": "px", "keys": [[0, 0, -6], [0.15, 0, 0], [0.25, 0, 2], [1, -8, 30]] },
+        { "property": "rotate", "unit": "deg", "keys": [[0, 0], [0.15, 30], [0.25, 40], [1, 100]] },
+        { "property": "scale", "keys": [[0, 0], [0.15, 1.15], [1, 0.7]] },
+        { "property": "opacity", "keys": [[0, 0], [0.15, 1], [0.75, 1], [1, 0]] }
+      ]
+    },
+    "bloom-3": {
+      "duration": 2.4,
+      "easing": "ease-out",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "translate", "unit": "px", "keys": [[0, 0, -6], [0.15, 0, 0], [0.25, 0, 2], [1, 10, 30]] },
+        { "property": "rotate", "unit": "deg", "keys": [[0, 0], [0.15, -27], [0.25, -36], [1, -90]] },
+        { "property": "scale", "keys": [[0, 0], [0.15, 1.15], [1, 0.7]] },
+        { "property": "opacity", "keys": [[0, 0], [0.15, 1], [0.75, 1], [1, 0]] }
+      ]
+    },
+    "bloom-4": {
+      "duration": 2.4,
+      "easing": "ease-out",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "translate", "unit": "px", "keys": [[0, 0, -6], [0.15, 0, 0], [0.25, 0, 2], [1, -12, 30]] },
+        { "property": "rotate", "unit": "deg", "keys": [[0, 0], [0.15, 48], [0.25, 64], [1, 160]] },
+        { "property": "scale", "keys": [[0, 0], [0.15, 1.15], [1, 0.7]] },
+        { "property": "opacity", "keys": [[0, 0], [0.15, 1], [0.75, 1], [1, 0]] }
+      ]
+    },
+    "bloom-5": {
+      "duration": 2.4,
+      "easing": "ease-out",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "translate", "unit": "px", "keys": [[0, 0, -6], [0.15, 0, 0], [0.25, 0, 2], [1, 12, 30]] },
+        { "property": "rotate", "unit": "deg", "keys": [[0, 0], [0.15, -45], [0.25, -60], [1, -150]] },
+        { "property": "scale", "keys": [[0, 0], [0.15, 1.15], [1, 0.7]] },
+        { "property": "opacity", "keys": [[0, 0], [0.15, 1], [0.75, 1], [1, 0]] }
+      ]
+    },
+    "zee": {
+      "duration": 3.6,
+      "easing": "ease-out",
+      "repeat": "infinite",
+      "tracks": [
+        { "property": "translate", "unit": "px", "keys": [[0, 0, 0], [0.4, 14, 22], [0.7, 8, 42], [1, 24, 62]] },
+        { "property": "rotate", "unit": "deg", "keys": [[0, -10], [0.4, 8], [0.7, -6], [1, 12]] },
+        { "property": "scale", "keys": [[0, 0.4], [0.4, 0.9], [0.7, 1.1], [1, 1.25]] },
+        { "property": "opacity", "keys": [[0, 0], [0.15, 1], [0.7, 0.9], [1, 0]] }
+      ]
+    },
+    "badgePop": {
+      "duration": 0.2,
+      "easing": "cubic-bezier(0.3, 1.6, 0.5, 1)",
+      "repeat": 1,
+      "fillMode": "forwards",
+      "tracks": [
+        { "property": "scale", "keys": [[0, 0.0001], [1, 1]] },
+        { "property": "opacity", "keys": [[0, 0], [1, 1]] }
+      ]
+    },
+    "badgeOut": {
+      "duration": 0.16,
+      "easing": "ease-in",
+      "repeat": 1,
+      "fillMode": "forwards",
+      "tracks": [
+        { "property": "scale", "keys": [[0, 1], [1, 0.0001]] },
+        { "property": "opacity", "keys": [[0, 1], [1, 0]] }
+      ]
+    },
+    "bubbleIn": {
+      "duration": 0.18,
+      "easing": "ease",
+      "repeat": 1,
+      "fillMode": "forwards",
+      "tracks": [
+        { "property": "scale", "keys": [[0, 0.6], [1, 1]] },
+        { "property": "opacity", "keys": [[0, 0], [1, 1]] }
+      ]
+    },
+    "bubbleOut": {
+      "duration": 0.18,
+      "easing": "ease",
+      "repeat": 1,
+      "fillMode": "forwards",
+      "tracks": [
+        { "property": "scale", "keys": [[0, 1], [1, 0.6]] },
+        { "property": "opacity", "keys": [[0, 1], [1, 0]] }
+      ]
+    }
+  },
+
+  "effects": {
+    "sweat-0": {
+      "sprite": "fx/sweat-9.png",
+      "box": [15, 22.2],
+      "z": 6,
+      "instances": [
+        { "position": [103.5, 100.8], "anchor": [0.5, 0.8649], "delay": 0 }
+      ],
+      "animation": "sweat-0",
+      "loop": true
+    },
+    "sweat-1": {
+      "sprite": "fx/sweat-6.png",
+      "box": [12, 16.8],
+      "z": 6,
+      "instances": [
+        { "position": [7.8, 74.4], "anchor": [0.5, 0.8214], "delay": 0.6 }
+      ],
+      "animation": "sweat-1",
+      "loop": true
+    },
+    "sweat-2": {
+      "sprite": "fx/sweat-5.png",
+      "box": [11, 15],
+      "z": 6,
+      "instances": [
+        { "position": [115.1, 64.8], "anchor": [0.5, 0.8], "delay": 1.2 }
+      ],
+      "animation": "sweat-2",
+      "loop": true
+    },
+    "flower-0": {
+      "sprite": "fx/flower-0.png",
+      "box": [24, 24],
+      "z": 5,
+      "instances": [ { "position": [1.8, 84.6], "delay": 0 } ],
+      "animation": "bloom-0",
+      "loop": true
+    },
+    "flower-1": {
+      "sprite": "fx/flower-1.png",
+      "box": [21, 21],
+      "z": 5,
+      "instances": [ { "position": [119.7, 98.1], "delay": 0.4 } ],
+      "animation": "bloom-1",
+      "loop": true
+    },
+    "flower-2": {
+      "sprite": "fx/flower-2.png",
+      "box": [19, 19],
+      "z": 5,
+      "instances": [ { "position": [37.7, 123.1], "delay": 0.8 } ],
+      "animation": "bloom-2",
+      "loop": true
+    },
+    "flower-3": {
+      "sprite": "fx/flower-3.png",
+      "box": [22, 22],
+      "z": 5,
+      "instances": [ { "position": [83.2, 119.2], "delay": 1.2 } ],
+      "animation": "bloom-3",
+      "loop": true
+    },
+    "flower-4": {
+      "sprite": "fx/flower-4.png",
+      "box": [18, 18],
+      "z": 5,
+      "instances": [ { "position": [-6, 51.6], "delay": 1.6 } ],
+      "animation": "bloom-4",
+      "loop": true
+    },
+    "flower-5": {
+      "sprite": "fx/flower-5.png",
+      "box": [20, 20],
+      "z": 5,
+      "instances": [ { "position": [125, 55.4], "delay": 2.0 } ],
+      "animation": "bloom-5",
+      "loop": true
+    },
+    "zzz": {
+      "z": 7,
+      "instances": [
+        { "asset": "fx/zee-0.png", "box": [25, 39], "position": [130.46, 95.5], "delay": 0 },
+        { "asset": "fx/zee-1.png", "box": [28, 46], "position": [131.85, 99], "delay": 1.2 },
+        { "asset": "fx/zee-2.png", "box": [35, 55], "position": [135.16, 103.5], "delay": 2.4 }
+      ],
+      "animation": "zee",
+      "loop": true
+    }
+  },
+
+  "states": {
+    "idle": {
+      "parts": { "body": "body/idle.png" },
+      "play": [ { "part": "body", "animation": "breathe" } ]
+    },
+    "busy": {
+      "parts": { "body": "body/idle.png" },
+      "play": [
+        { "part": "body", "animation": "tilt" },
+        { "part": "body", "effect": "sweat-0" },
+        { "part": "body", "effect": "sweat-1" },
+        { "part": "body", "effect": "sweat-2" }
+      ]
+    },
+    "attention": {
+      "parts": { "body": "body/idle.png" },
+      "play": [ { "part": "body", "animation": "breathe" } ],
+      "badge": { "show": true, "kind": "attention", "animation": "badgePop" },
+      "ring": { "show": true, "animation": "pulse" }
+    },
+    "done": {
+      "parts": { "body": "body/done.png" },
+      "play": [
+        { "part": "body", "animation": "hop", "repeat": 3 },
+        { "part": "body", "animation": "sway" },
+        { "part": "body", "effect": "flower-0" },
+        { "part": "body", "effect": "flower-1" },
+        { "part": "body", "effect": "flower-2" },
+        { "part": "body", "effect": "flower-3" },
+        { "part": "body", "effect": "flower-4" },
+        { "part": "body", "effect": "flower-5" }
+      ],
+      "badge": { "show": true, "kind": "done", "animation": "badgePop" }
+    },
+    "sleep": {
+      "parts": {
+        "body": {
+          "asset": "body/sleep.png",
+          "box": [192, 112.5]
+        }
+      },
+      "play": [
+        { "part": "body", "animation": "sleepBreathe" },
+        { "part": "body", "effect": "zzz" }
+      ],
+      "bubble": { "show": false }
+    }
+  },
+
+  "interaction": {
+    "poke": { "play": "pokeHop", "target": "body" },
+    "wake": { "play": "pokeHop", "target": "body" }
+  },
+
+  "ui": {
+    "bubble": {
+      "enabled": true,
+      "gap": 8,
+      "maxWidth": 216,
+      "fill": "#FFFFFF",
+      "border": "#D9DDE3",
+      "radius": 14,
+      "padding": [7, 12, 8, 12],
+      "shadow": { "dy": 4, "blur": 14, "alpha": 0.18 },
+      "text": { "size": 13, "weight": "semibold", "color": "#1F2328" },
+      "sub": { "size": 11, "color": "#6B7280" },
+      "dots": { "interval": 0.3, "count": 3 },
+      "enter": "bubbleIn",
+      "exit": "bubbleOut",
+      "perState": {
+        "busy": {
+          "padding": [4, 10, 5, 10],
+          "textSize": 12,
+          "weight": "medium",
+          "textColor": "#6B7280",
+          "border": "#E6E8EB"
+        },
+        "attention": {
+          "fill": "#FFF5F5",
+          "border": "#E5484D",
+          "textColor": "#E5484D"
+        },
+        "done": {
+          "border": "#2F9E5B",
+          "textColor": "#2F9E5B"
+        }
+      }
+    },
+    "badge": {
+      "enabled": true,
+      "size": 24,
+      "fill": { "attention": "#E5484D", "done": "#2F9E5B" },
+      "symbol": { "attention": "!", "done": "✓" },
+      "textColor": "#FFFFFF",
+      "inset": [14, 12],
+      "enter": "badgePop",
+      "exit": "badgeOut"
+    },
+    "ring": {
+      "enabled": true,
+      "box": [188, 188],
+      "color": "#E5484D",
+      "lineWidth": 4,
+      "animation": "pulse"
+    },
+    "shadow": {
+      "enabled": true,
+      "widthFactor": 0.7,
+      "sleepWidthFactor": 1.4,
+      "height": 12,
+      "bottom": -6,
+      "opacity": 0.25
+    }
+  }
+}

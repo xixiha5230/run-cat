@@ -44,6 +44,7 @@ final class StatusItemController: NSObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
                 MainActor.assumeIsolated {
                     switch demo {
+                    case "idle": self?.petController.demo(.idle)
                     case "busy": self?.petController.demo(.busy)
                     case "attention": self?.petController.demo(.attention)
                     case "done": self?.petController.demo(.done)

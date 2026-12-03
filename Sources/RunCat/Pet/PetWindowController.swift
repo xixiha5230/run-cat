@@ -8,6 +8,7 @@ final class PetUIState: ObservableObject {
 }
 
 enum PetDemoKind {
+    case idle
     case busy
     case attention
     case done
@@ -23,9 +24,14 @@ final class PetWindowController: ObservableObject {
     let ui = PetUIState()
 
     @Published private(set) var catPetRunning = false
+    @Published private(set) var skinRevision = 0
+    @Published private(set) var skinError: String?
 
     private var panel: NSPanel?
     private var canvas: PetCanvasView?
+    private var activeSkin: PetSkin
+    private var skinWatcher: PetSkinWatcher?
+    private var skinReloadPending = false
     private var watcher: PetHookQueueWatcher?
     private var cancellables = Set<AnyCancellable>()
     private var sleepTimer: Timer?
@@ -52,6 +58,7 @@ final class PetWindowController: ObservableObject {
         self.preferences = preferences
         self.onOpenSettings = onOpenSettings
         self.onContextMenu = onContextMenu
+        self.activeSkin = PetSkinLoader.preferredSkin(id: preferences.skinID)
         self.store = PetSessionStore()
         self.store.remove(id: "codex:demo")
         self.watcher = PetHookQueueWatcher { [weak self] event in
@@ -75,6 +82,12 @@ final class PetWindowController: ObservableObject {
         showPanel()
         startTimers()
         syncHookWatcher()
+        startSkinWatcher()
+        if ProcessInfo.processInfo.environment["RUNCAT_PET_POKE"] == "1" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                self?.canvas?.playHappy()
+            }
+        }
     }
 
     func stop() {
@@ -87,6 +100,8 @@ final class PetWindowController: ObservableObject {
         catPetCheckTimer?.invalidate()
         catPetCheckTimer = nil
         watcher?.stop()
+        skinWatcher?.stop()
+        skinWatcher = nil
     }
 
     func toggleEnabled() {
@@ -116,7 +131,7 @@ final class PetWindowController: ObservableObject {
         let view = effectiveView
         let text = view.text.replacingOccurrences(of: " ", with: "_")
         let frame = panel?.frame ?? .zero
-        return "state=\(view.state.rawValue) sessions=\(store.sessionCount) sleeping=\(effectiveSleeping) catPet=\(catPetRunning) scale=\(preferences.scale) canvasScale=\(canvas?.scale ?? -1) panel=\(Int(frame.width))x\(Int(frame.height)) text=\(text) anim=[\(canvas?.animationDiagnostics ?? "off")]"
+        return "state=\(view.state.rawValue) sessions=\(store.sessionCount) sleeping=\(effectiveSleeping) catPet=\(catPetRunning) skin=\(activeSkin.id):\(activeSkin.pack.revision) scale=\(preferences.scale) canvasScale=\(canvas?.scale ?? -1) panel=\(Int(frame.width))x\(Int(frame.height)) text=\(text) anim=[\(canvas?.animationDiagnostics ?? "off")]"
     }
 
     func capturePet(to path: String) {
@@ -129,6 +144,9 @@ final class PetWindowController: ObservableObject {
         noteActivity()
         demoResetWorkItem?.cancel()
         switch kind {
+        case .idle:
+            demoView = .idle
+            demoSleeping = false
         case .busy:
             demoView = PetViewState(state: .busy, text: "干活中…", sub: "")
             demoSleeping = false
@@ -186,6 +204,15 @@ final class PetWindowController: ObservableObject {
             .dropFirst()
             .sink { [weak self] fps in
                 self?.canvas?.animationFPS = fps
+            }
+            .store(in: &cancellables)
+
+        preferences.$skinID
+            .dropFirst()
+            .sink { [weak self] _ in
+                DispatchQueue.main.async {
+                    self?.reloadSkin()
+                }
             }
             .store(in: &cancellables)
 
@@ -283,10 +310,7 @@ final class PetWindowController: ObservableObject {
 
     private func createPanel() {
         let scale = CGFloat(PetPreferences.clampScale(preferences.scale))
-        let size = CGSize(
-            width: Self.baseSize.width * scale,
-            height: Self.baseSize.height * scale
-        )
+        let size = scaledSize(for: activeSkin, scale: scale)
         let panel = NSPanel(
             contentRect: CGRect(origin: .zero, size: size),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -307,7 +331,7 @@ final class PetWindowController: ObservableObject {
         panel.animationBehavior = .none
         panel.isReleasedWhenClosed = false
 
-        let canvas = PetCanvasView(frame: CGRect(origin: .zero, size: size))
+        let canvas = PetCanvasView(frame: CGRect(origin: .zero, size: size), skin: activeSkin)
         canvas.autoresizingMask = [.width, .height]
         canvas.scale = scale
         canvas.animationFPS = preferences.animationFPS
@@ -336,10 +360,7 @@ final class PetWindowController: ObservableObject {
     private func applyScale(_ value: Double) {
         guard let panel else { return }
         let scale = CGFloat(PetPreferences.clampScale(value))
-        let size = CGSize(
-            width: Self.baseSize.width * scale,
-            height: Self.baseSize.height * scale
-        )
+        let size = scaledSize(for: activeSkin, scale: scale)
         let old = panel.frame
         let origin = CGPoint(x: old.maxX - size.width, y: old.minY)
         panel.setFrame(CGRect(origin: origin, size: size), display: true)
@@ -391,19 +412,22 @@ final class PetWindowController: ObservableObject {
         let pointer = NSEvent.mouseLocation
         let frame = panel.frame
         let scale = CGFloat(preferences.scale)
+        let stage = activeSkin.pack.stage
+        let contentWidth = stage.contentBox.width * scale
+        let contentHeight = stage.contentBox.height * scale
         let catRect = CGRect(
-            x: frame.midX - 100 * scale,
-            y: frame.minY,
-            width: 200 * scale,
-            height: 165 * scale
+            x: frame.midX - contentWidth / 2,
+            y: frame.minY + stage.contentBottom * scale,
+            width: contentWidth,
+            height: contentHeight
         )
         let hasBubble = ui.transientText != nil
             || !(effectiveView.text.isEmpty && effectiveView.sub.isEmpty)
         let bubbleRect = CGRect(
             x: frame.minX,
-            y: frame.maxY - 120 * scale,
+            y: frame.maxY - stage.size.height * scale * 0.5,
             width: frame.width,
-            height: 120 * scale
+            height: stage.size.height * scale * 0.5
         )
         let interactive = catRect.contains(pointer) || (hasBubble && bubbleRect.contains(pointer))
         let ignore = !interactive
@@ -423,12 +447,20 @@ final class PetWindowController: ObservableObject {
         preferences.setPosition(panel.frame.minX, panel.frame.minY)
         isDragging = false
         updateMouseRegion()
+        if skinReloadPending {
+            skinReloadPending = false
+            reloadSkin()
+        }
     }
 
     // MARK: - Interaction
 
     private func handleClick() {
+        let wasSleeping = effectiveSleeping
         noteActivity()
+        if wasSleeping {
+            canvas?.playInteraction("wake")
+        }
         if demoView != nil {
             pat()
             return
@@ -532,6 +564,91 @@ final class PetWindowController: ObservableObject {
         demoSleeping = false
         applyCurrentPetState()
         updateMouseRegion()
+    }
+
+    // MARK: - 皮肤
+
+    var skinList: [PetSkin] { PetSkinLoader.allSkins() }
+
+    func reloadSkin(force: Bool = false) {
+        let skin = PetSkinLoader.preferredSkin(id: preferences.skinID)
+        if !force, skin.id == activeSkin.id, skin.pack.revision == activeSkin.pack.revision {
+            return
+        }
+        skinError = preferences.skinID == skin.id ? nil : "找不到皮肤 \(preferences.skinID)，已回退到 \(skin.name)"
+        activeSkin = skin
+        skinRevision += 1
+        startSkinWatcher()
+        guard let panel, let canvas else { return }
+        let scale = CGFloat(PetPreferences.clampScale(preferences.scale))
+        let size = scaledSize(for: skin, scale: scale)
+        let old = panel.frame
+        let origin = CGPoint(x: old.maxX - size.width, y: old.minY)
+        panel.setFrame(CGRect(origin: origin, size: size), display: true)
+        canvas.frame = CGRect(origin: .zero, size: size)
+        canvas.setSkin(skin)
+        canvas.scale = scale
+        preferences.setPosition(origin.x, origin.y)
+        updateMouseRegion()
+    }
+
+    func revealSkinsFolder() {
+        try? FileManager.default.createDirectory(
+            at: PetSkinLoader.userRoot,
+            withIntermediateDirectories: true
+        )
+        NSWorkspace.shared.open(PetSkinLoader.userRoot)
+    }
+
+    func importSkin(from url: URL) -> String? {
+        do {
+            let skin = try PetSkinStore.importPack(from: url)
+            preferences.skinID = skin.id
+            reloadSkin()
+            return "已导入「\(skin.name)」"
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    func exportCurrentSkin(to url: URL) -> String? {
+        do {
+            try PetSkinStore.export(activeSkin, to: url)
+            return "已导出到 \(url.path)"
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func scaledSize(for skin: PetSkin, scale: CGFloat) -> CGSize {
+        CGSize(
+            width: skin.pack.stage.size.width * scale,
+            height: skin.pack.stage.size.height * scale
+        )
+    }
+
+    private func startSkinWatcher() {
+        skinWatcher?.stop()
+        let userPath = PetSkinLoader.userRoot
+            .appendingPathComponent(preferences.skinID, isDirectory: true)
+        let builtinPath = PetSkinLoader.builtinRoot?
+            .appendingPathComponent(preferences.skinID, isDirectory: true)
+        let path: URL
+        if FileManager.default.fileExists(atPath: userPath.path) {
+            path = userPath
+        } else if let builtinPath, FileManager.default.fileExists(atPath: builtinPath.path) {
+            path = builtinPath
+        } else {
+            path = activeSkin.root
+        }
+        skinWatcher = PetSkinWatcher(path: path.path) { [weak self] in
+            guard let self else { return }
+            if self.isDragging {
+                self.skinReloadPending = true
+            } else {
+                self.reloadSkin()
+            }
+        }
     }
 
     private func syncHookWatcher() {

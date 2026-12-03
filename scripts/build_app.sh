@@ -70,6 +70,9 @@ fi
 if [ -d "Resources/Pet" ]; then
     cp -R "Resources/Pet" "$APP_DIR/Contents/Resources/Pet"
 fi
+if [ -d "Resources/PetSkins" ]; then
+    cp -R "Resources/PetSkins" "$APP_DIR/Contents/Resources/PetSkins"
+fi
 echo "==> 生成图标"
 mkdir -p build
 "$BIN_PATH" --render-icon build/icon_1024.png

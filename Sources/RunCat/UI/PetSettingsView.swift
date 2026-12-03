@@ -1,10 +1,13 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct PetSettingsView: View {
     @ObservedObject var controller: PetWindowController
     @ObservedObject var preferences: PetPreferences
     @State private var hookStatuses: [PetHookAgentStatus] = []
     @State private var hookMessage: String?
+    @State private var skins: [PetSkin] = []
+    @State private var skinMessage: String?
 
     init(controller: PetWindowController) {
         _controller = ObservedObject(wrappedValue: controller)
@@ -44,6 +47,8 @@ struct PetSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                skinSection
+
                 HStack {
                     Picker("无活动后睡觉", selection: $preferences.sleepAfterSeconds) {
                         Text("从不").tag(0.0)
@@ -71,6 +76,7 @@ struct PetSettingsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("状态演示").font(.system(size: 12, weight: .semibold))
                     HStack(spacing: 8) {
+                        Button("空闲") { controller.demo(.idle) }
                         Button("干活中") { controller.demo(.busy) }
                         Button("等你确认") { controller.demo(.attention) }
                         Button("跑完了") { controller.demo(.done) }
@@ -152,7 +158,166 @@ struct PetSettingsView: View {
             .padding(22)
         }
         .onAppear {
+            reloadSkins()
             refreshHooks()
+        }
+        .onChange(of: controller.skinRevision) { _ in
+            reloadSkins()
+        }
+        .onChange(of: preferences.skinID) { _ in
+            reloadSkins()
+        }
+    }
+
+    // MARK: - 外观
+
+    private var skinSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("外观").font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Button("打开皮肤文件夹") { controller.revealSkinsFolder() }
+                    .controlSize(.small)
+                Button("导入…") { importSkin() }
+                    .controlSize(.small)
+                Button("导出当前…") { exportSkin() }
+                    .controlSize(.small)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(skins) { skin in
+                        skinCard(skin)
+                    }
+                    if skins.isEmpty {
+                        Text("没有找到可用的皮肤包。")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .frame(height: 96)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+
+            HStack(spacing: 8) {
+                Text("皮肤包 = skin.json + 图片；每个状态用哪套动画都在包里定义。")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("重新加载") { reloadSkins(force: true) }
+                    .controlSize(.small)
+            }
+
+            if let message = skinMessage ?? controller.skinError {
+                Text(message)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(controller.skinError == nil ? Color.secondary : Color.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func skinCard(_ skin: PetSkin) -> some View {
+        let selected = preferences.skinID == skin.id
+        return Button {
+            preferences.skinID = skin.id
+            skinMessage = nil
+        } label: {
+            VStack(spacing: 6) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(Color.primary.opacity(0.05))
+                    if let image = SkinPreview.image(for: skin) {
+                        Image(nsImage: image)
+                            .resizable()
+                            .interpolation(.high)
+                            .scaledToFit()
+                            .padding(6)
+                    } else {
+                        Image(systemName: "pawprint.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: 92, height: 66)
+
+                Text(skin.name)
+                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                    .lineLimit(1)
+                Text(skin.author ?? skin.source.rawValue)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .padding(8)
+            .frame(width: 108)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(selected ? Palette.accent.opacity(0.12) : Color.clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(
+                        selected ? Palette.accent.opacity(0.7) : Color.primary.opacity(0.08),
+                        lineWidth: selected ? 1.5 : 1
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            if skin.source == .user {
+                Button("在 Finder 中显示") {
+                    NSWorkspace.shared.activateFileViewerSelecting([skin.root])
+                }
+                Button("删除这套皮肤", role: .destructive) {
+                    deleteSkin(skin)
+                }
+            } else {
+                Button("在 Finder 中显示") {
+                    NSWorkspace.shared.activateFileViewerSelecting([skin.root])
+                }
+            }
+        }
+        .help(skin.id)
+    }
+
+    private func reloadSkins(force: Bool = false) {
+        if force {
+            controller.reloadSkin(force: true)
+        }
+        skins = controller.skinList
+    }
+
+    private func importSkin() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.zip, .folder]
+        panel.message = "选择皮肤文件夹或 .zip"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        skinMessage = controller.importSkin(from: url)
+        skins = controller.skinList
+    }
+
+    private func exportSkin() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.zip]
+        panel.nameFieldStringValue = "\(controller.skinList.first(where: { $0.id == preferences.skinID })?.name ?? "PetSkin").zip"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        skinMessage = controller.exportCurrentSkin(to: url)
+    }
+
+    private func deleteSkin(_ skin: PetSkin) {
+        do {
+            try PetSkinStore.delete(skin: skin)
+            if preferences.skinID == skin.id {
+                preferences.skinID = PetSkinLoader.builtinID
+            }
+            controller.reloadSkin()
+            skins = controller.skinList
+            skinMessage = "已删除「\(skin.name)」"
+        } catch {
+            skinMessage = error.localizedDescription
         }
     }
 
@@ -229,5 +394,32 @@ struct PetSettingsView: View {
             hookMessage = "有 \(failures.count) 个 Agent 安装失败：\(failures.joined(separator: "；"))"
         }
         refreshHooks()
+    }
+}
+
+private enum SkinPreview {
+    static func image(for skin: PetSkin) -> NSImage? {
+        guard let part = skin.pack.parts["body"] ?? skin.pack.parts.values.first,
+              let asset = part.asset else { return nil }
+        switch asset {
+        case .image(let path):
+            return NSImage(contentsOf: skin.root.appendingPathComponent(path))
+        case .sequence(let sequence):
+            guard let path = sequence.files.first else { return nil }
+            return NSImage(contentsOf: skin.root.appendingPathComponent(path))
+        case .sheet(let sheet):
+            guard let image = NSImage(contentsOf: skin.root.appendingPathComponent(sheet.file)),
+                  let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                return nil
+            }
+            let rect = CGRect(
+                x: 0,
+                y: 0,
+                width: sheet.frameSize.width,
+                height: sheet.frameSize.height
+            )
+            guard let cropped = cg.cropping(to: rect) else { return nil }
+            return NSImage(cgImage: cropped, size: NSSize(width: rect.width, height: rect.height))
+        }
     }
 }

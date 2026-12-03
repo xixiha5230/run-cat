@@ -7,24 +7,33 @@ struct SettingsView: View {
 
     @State private var launchAtLogin = false
     @State private var launchError: String?
+    @State private var selectedTab = "general"
 
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             general
                 .tabItem { Label("通用", systemImage: "gearshape") }
+                .tag("general")
 
             RunnerSettingsView(preferences: preferences, monitor: monitor)
                 .tabItem { Label("跑者", systemImage: "pawprint") }
+                .tag("runner")
 
             PetSettingsView(controller: pet)
                 .tabItem { Label("桌宠", systemImage: "cat") }
+                .tag("pet")
 
             AboutView()
                 .tabItem { Label("关于", systemImage: "info.circle") }
+                .tag("about")
         }
         .frame(width: 560, height: 470)
         .onAppear {
             launchAtLogin = preferences.isLaunchAtLoginEnabled
+            if let tab = ProcessInfo.processInfo.environment["RUNCAT_SETTINGS_TAB"],
+               !tab.isEmpty {
+                selectedTab = tab
+            }
         }
         .alert(
             "无法修改登录项",
