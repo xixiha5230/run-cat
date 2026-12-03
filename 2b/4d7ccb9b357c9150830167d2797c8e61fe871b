@@ -1,0 +1,19 @@
+Sources/RunCat/Pet/PetCanvasView.swift
+  s_d5651e635431ec::t_c38e032e9ee7fb 164-167,526
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "2b4d7ccb9b357c9150830167d2797c8e61fe871b",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "xixiha5230 <31526189+xixiha5230@users.noreply.github.com>"
+    }
+  }
+}
