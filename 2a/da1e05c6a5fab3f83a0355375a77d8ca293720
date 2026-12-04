@@ -1,0 +1,37 @@
+Sources/RunCat/Pet/PetSkinRuntime.swift
+  s_d5651e635431ec::t_efcad3f3991ba1 59-66,732-746,748-749
+  s_d5651e635431ec::t_e667693ea6bc89 747
+Sources/RunCat/Pet/PetCanvasView.swift
+  s_d5651e635431ec::t_7f38a1151eef41 72-73,157-161
+  s_d5651e635431ec::t_d48cdf44f5afe7 162-166
+  s_d5651e635431ec::t_e560a682225a07 169
+  s_d5651e635431ec::t_e667693ea6bc89 156
+  s_d5651e635431ec::t_3a3786ad486568 82,128,135-155,167-168,170-171,903,924-928,932,936-941
+Sources/RunCat/Pet/AlphaHitMask.swift
+  s_d5651e635431ec::t_35914c1e49e5d4 73
+  s_d5651e635431ec::t_7f38a1151eef41 60
+  s_d5651e635431ec::t_a352085382a22b 1-51,53-59,61-64,74-108
+  s_d5651e635431ec::t_07935f22da85e5 52,65-71
+  s_d5651e635431ec::t_cc563bedd33d05 72
+Sources/RunCat/Pet/PetWindowController.swift
+  s_d5651e635431ec::t_4d0d9fd3331af9 417
+  s_d5651e635431ec::t_e560a682225a07 442
+  s_d5651e635431ec::t_a74fa18e4c7150 438-439
+  s_d5651e635431ec::t_9695c6d7b6e69b 358,443
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "2ada1e05c6a5fab3f83a0355375a77d8ca293720",
+  "prompts": {},
+  "sessions": {
+    "s_d5651e635431ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230ab-b9b6-70a2-9aac-9d13d64ccfc8",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "xixiha5230 <31526189+xixiha5230@users.noreply.github.com>"
+    }
+  }
+}
