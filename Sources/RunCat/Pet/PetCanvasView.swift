@@ -69,6 +69,8 @@ final class PetCanvasView: NSView {
 
     private var bubbleShown = false
     private var bubbleCache: [String: BubbleRender] = [:]
+    private var bubbleHitImage: CGImage?
+    private var bubbleHitMask: AlphaHitMask?
     private var dotsTimer: Timer?
     private var dotsStep = 0
 
@@ -77,6 +79,7 @@ final class PetCanvasView: NSView {
     private var ringShown = false
 
     private var trackingArea: NSTrackingArea?
+    private var hoverActive = false
     private var mouseDownEvent: NSEvent?
     private var mouseDownPoint: NSPoint?
     private var dragged = false
@@ -122,10 +125,48 @@ final class PetCanvasView: NSView {
     func setSkin(_ newSkin: PetSkin) {
         guard newSkin != skin else { return }
         skin = newSkin
+        hoverActive = false
         rebuildSkin()
         layoutStage()
         render(animated: false)
         updateTrackingAreas()
+    }
+
+    /// 指针是否落在真正可见的像素上（角色、气泡、徽章）。
+    /// 供窗口做点击穿透：透明区域应让给下层 App。
+    func containsInteractiveContent(at viewPoint: CGPoint) -> Bool {
+        guard bounds.contains(viewPoint) else { return false }
+        let stageSize = skin.pack.stage.size
+        let stageScale = max(scale, 0.01)
+        let stagePoint = CGPoint(
+            x: (viewPoint.x - bounds.midX) / stageScale + stageSize.width / 2,
+            y: viewPoint.y / stageScale
+        )
+
+        if badgeShown, badgeLayer.opacity > 0.05,
+           let point = LayerHitTesting.convert(stagePoint, from: stageLayer, to: badgeLayer) {
+            let radius = badgeLayer.bounds.width / 2
+            let center = CGPoint(x: badgeLayer.bounds.midX, y: badgeLayer.bounds.midY)
+            if hypot(point.x - center.x, point.y - center.y) <= radius + 2 {
+                return true
+            }
+        }
+
+        if bubbleShown, bubbleLayer.opacity > 0.05,
+           let image = bubbleArt.cgImageContents,
+           let point = LayerHitTesting.convert(stagePoint, from: stageLayer, to: bubbleArt) {
+            if bubbleHitImage !== image {
+                bubbleHitImage = image
+                bubbleHitMask = AlphaHitMask(image: image)
+            }
+            if let mask = bubbleHitMask {
+                let u = (point.x - bubbleArt.bounds.minX) / max(bubbleArt.bounds.width, 1)
+                let v = (point.y - bubbleArt.bounds.minY) / max(bubbleArt.bounds.height, 1)
+                if mask.contains(u: u, v: v) { return true }
+            }
+        }
+
+        return runtime?.containsVisiblePixel(at: stagePoint, in: stageLayer) ?? false
     }
 
     func apply(view next: PetViewState) {
@@ -859,7 +900,7 @@ final class PetCanvasView: NSView {
         if let trackingArea { removeTrackingArea(trackingArea) }
         let area = NSTrackingArea(
             rect: interactiveRectInView(),
-            options: [.mouseEnteredAndExited, .activeAlways],
+            options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways],
             owner: self,
             userInfo: nil
         )
@@ -880,11 +921,24 @@ final class PetCanvasView: NSView {
     }
 
     override func mouseEntered(with event: NSEvent) {
-        runtime?.setHover(true, duration: 0.3)
+        updateHover(with: event)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        updateHover(with: event)
     }
 
     override func mouseExited(with event: NSEvent) {
+        hoverActive = false
         runtime?.setHover(false, duration: 0.3)
+    }
+
+    private func updateHover(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        let hover = containsInteractiveContent(at: point)
+        guard hover != hoverActive else { return }
+        hoverActive = hover
+        runtime?.setHover(hover, duration: 0.3)
     }
 
     override func mouseDown(with event: NSEvent) {

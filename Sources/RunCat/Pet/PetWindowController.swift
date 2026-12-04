@@ -355,6 +355,7 @@ final class PetWindowController: ObservableObject {
         panel.becomesKeyOnlyIfNeeded = true
         panel.animationBehavior = .none
         panel.isReleasedWhenClosed = false
+        panel.acceptsMouseMovedEvents = true
 
         let canvas = PetCanvasView(frame: CGRect(origin: .zero, size: size), skin: activeSkin)
         canvas.autoresizingMask = [.width, .height]
@@ -413,7 +414,7 @@ final class PetWindowController: ObservableObject {
             sleepTimer = timer
         }
         if mouseTimer == nil {
-            let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
                     self?.updateMouseRegion()
                 }
@@ -434,27 +435,12 @@ final class PetWindowController: ObservableObject {
 
     private func updateMouseRegion() {
         guard let panel, panel.isVisible, !isDragging else { return }
+        // 窗口本身是矩形的；按指针是否落在角色 / 气泡 / 徽章的真实像素上，
+        // 动态切换 ignoresMouseEvents，让透明区域把点击交还给下层窗口。
         let pointer = NSEvent.mouseLocation
         let frame = panel.frame
-        let scale = CGFloat(preferences.scale)
-        let stage = activeSkin.pack.stage
-        let contentWidth = stage.contentBox.width * scale
-        let contentHeight = stage.contentBox.height * scale
-        let catRect = CGRect(
-            x: frame.midX - contentWidth / 2,
-            y: frame.minY + stage.contentBottom * scale,
-            width: contentWidth,
-            height: contentHeight
-        )
-        let hasBubble = ui.transientText != nil
-            || !(effectiveView.text.isEmpty && effectiveView.sub.isEmpty)
-        let bubbleRect = CGRect(
-            x: frame.minX,
-            y: frame.maxY - stage.size.height * scale * 0.5,
-            width: frame.width,
-            height: stage.size.height * scale * 0.5
-        )
-        let interactive = catRect.contains(pointer) || (hasBubble && bubbleRect.contains(pointer))
+        let viewPoint = CGPoint(x: pointer.x - frame.minX, y: pointer.y - frame.minY)
+        let interactive = canvas?.containsInteractiveContent(at: viewPoint) ?? false
         let ignore = !interactive
         if panel.ignoresMouseEvents != ignore {
             panel.ignoresMouseEvents = ignore

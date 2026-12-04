@@ -56,6 +56,14 @@ final class PetSkinRuntime {
             }
     }
 
+    /// 指针是否落在当前可见角色的真实像素上（透明区域返回 false）。
+    /// 只检查 part，气泡 / 徽章由画布单独处理。
+    func containsVisiblePixel(at stagePoint: CGPoint, in stageLayer: CALayer) -> Bool {
+        parts.values.contains {
+            $0.containsVisiblePixel(stagePoint, stageLayer: stageLayer)
+        }
+    }
+
     var frameAnimationSummary: String {
         let entries = parts.values.compactMap { node -> String? in
             let keys = (node.art.animationKeys() ?? []).filter { $0 == "skin.frames" }
@@ -719,6 +727,26 @@ private final class PartNode {
         for key in hoverArt.animationKeys() ?? [] {
             hoverArt.removeAnimation(forKey: key)
         }
+    }
+
+    func containsVisiblePixel(_ stagePoint: CGPoint, stageLayer: CALayer) -> Bool {
+        guard !reportedHidden else { return false }
+        let opacity = container.presentation()?.opacity ?? container.opacity
+        guard opacity > 0.05 else { return false }
+        guard let local = LayerHitTesting.convert(stagePoint, from: stageLayer, to: container) else {
+            return false
+        }
+        guard container.bounds.contains(local) else { return false }
+        guard let artPoint = LayerHitTesting.convert(local, from: container, to: art),
+              art.bounds.width > 0,
+              art.bounds.height > 0 else { return false }
+        let u = (artPoint.x - art.bounds.minX) / art.bounds.width
+        let v = (artPoint.y - art.bounds.minY) / art.bounds.height
+        guard u >= 0, u <= 1, v >= 0, v <= 1 else { return false }
+        let visibleLayer = hoverArt.opacity > 0.5 ? hoverArt : art
+        guard let image = visibleLayer.cgImageContents,
+              let mask = AlphaHitMaskCache.mask(for: image) else { return false }
+        return mask.contains(u: u, v: v)
     }
 
     /// 暂停恢复后重新挂上逐帧动画（静态素材不需要）。
